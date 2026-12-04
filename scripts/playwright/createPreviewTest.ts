@@ -57,15 +57,24 @@ export default function createPreviewTest(
       provide,
       testInfo,
     ) => {
+      const deployment = URL.parse(baseURL ?? "")
+      const isVercelDeployment =
+        deployment?.protocol === "https:" &&
+        deployment.hostname.endsWith(".vercel.app")
+      const previewHeaders = {
+        ...extraHTTPHeaders,
+        "x-vercel-skip-toolbar": "1",
+      }
       if (resolvePreviewIdentity === null) {
-        await provide(extraHTTPHeaders)
+        const preview = URL.parse(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "")
+        await provide(
+          isVercelDeployment && deployment.origin === preview?.origin
+            ? previewHeaders
+            : extraHTTPHeaders,
+        )
         return
       }
-      const deployment = baseURL ? new URL(baseURL) : null
-      if (
-        deployment?.protocol !== "https:" ||
-        !deployment.hostname.endsWith(".vercel.app")
-      )
+      if (!isVercelDeployment)
         throw new Error(
           "Protected-preview identity requires an HTTPS Vercel deployment",
         )
@@ -83,7 +92,7 @@ export default function createPreviewTest(
           description: `Valid until ${new Date(identity.expiresAt).toISOString()}`,
         })
       await provide({
-        ...extraHTTPHeaders,
+        ...previewHeaders,
         "x-vercel-trusted-oidc-idp-token": identity.token,
       })
     },

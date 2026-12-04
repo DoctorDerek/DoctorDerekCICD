@@ -100,6 +100,30 @@ it("preserves local headers without requesting an identity", async () => {
 })
 
 it.each([
+  ["https://preview.vercel.app/path", "https://preview.vercel.app/", "1"],
+  ["https://preview.vercel.app", "https://other.vercel.app", undefined],
+  ["https://preview.vercel.app", undefined, undefined],
+  [undefined, "https://preview.vercel.app", undefined],
+  ["http://localhost:3106", "http://localhost:3106", undefined],
+] as const)(
+  "uses the workflow Preview origin for public target %s with deployment %s",
+  async (baseURL, previewURL, toolbar) => {
+    vi.stubEnv("PLAYWRIGHT_TEST_BASE_URL", previewURL)
+    const fixtures = registerFixtures()
+    const provide = vi.fn<(headers: Headers) => Promise<void>>()
+    await fixtures.extraHTTPHeaders(
+      { baseURL, extraHTTPHeaders: undefined, resolvePreviewIdentity: null },
+      provide,
+      { timeout: 30_000, annotations: [] },
+    )
+    expect(provide).toHaveBeenCalledWith(
+      toolbar ? { "x-vercel-skip-toolbar": toolbar } : undefined,
+    )
+    expect(request).not.toHaveBeenCalled()
+  },
+)
+
+it.each([
   { trace: "off", githubActions: true },
   { trace: { mode: "off" }, githubActions: true },
   { trace: "off", githubActions: false },
@@ -136,6 +160,7 @@ it.each([
     for (const value of headers) {
       expect(value).toEqual({
         "x-existing": "preserved",
+        "x-vercel-skip-toolbar": "1",
         "x-vercel-trusted-oidc-idp-token": expect.stringContaining(
           "synthetic-signature",
         ),

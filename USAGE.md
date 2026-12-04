@@ -148,7 +148,9 @@ The shared workflow runs `pnpm exec playwright test` with line and HTML reporter
 
 The default complete-job ceiling is 75 minutes; the Playwright suite ceiling is 60 minutes. Both are shared inputs, in positive integer minutes, with the suite shorter than the job. The fifteen-minute difference allows for setup, preparation, and report handling; it does not guarantee report upload if setup consumes the allowance or GitHub terminates the job. A suite timeout remains a failure and can produce a report before the outer job ceiling. Increasing a ceiling is not evidence that a stalled test has been fixed. See [Playwright suite timeouts](https://playwright.dev/docs/test-timeouts#global-timeout) and [reporters](https://playwright.dev/docs/test-reporters).
 
-The application's Playwright configuration must consume `PLAYWRIGHT_TEST_BASE_URL`. Public Previews need no credential; use `trusted-oidc: false`. For an existing OIDC-protected Preview, use `trusted-oidc: true` and the shared fixture below. The workflow exposes `PLAYWRIGHT_VERCEL_TRUSTED_OIDC=true`; the fixture requests and renews the existing GitHub identity as needed. Protected runs force `--trace=off`; unprotected and local runs retain their configured trace behavior.
+Use the shared fixture for public and protected Preview tests. Set the application's Playwright `baseURL` from `PLAYWRIGHT_TEST_BASE_URL`, the deployment URL validated by the workflow. The fixture preserves application headers and sends `x-vercel-skip-toolbar: 1` on automated Preview requests so taps and keyboard input reach the product. Human reviewers can open the same URL with their usual toolbar. [Vercel toolbar settings for automation](https://vercel.com/docs/vercel-toolbar/managing-toolbar#disable-toolbar-for-automation)
+
+Use `trusted-oidc: false` for public Previews. For an existing OIDC-protected Preview, use `trusted-oidc: true`. The fixture requests and renews the GitHub identity as needed. Protected runs force `--trace=off`. Public and local runs retain their configured trace behavior.
 
 #### Canonical protected-preview identity lifecycle
 
@@ -156,7 +158,7 @@ Automatic renewal is shared CI behavior, not a new account-setup decision. Do no
 
 The existing private `doctorderek-cicd` package exports `doctorderek-cicd/playwright`. Add this repository as a dev-only Git dependency pinned to a reviewed full commit SHA and commit the resolved pnpm lockfile. There is no registry publication, install/build hook, background service or separate test command. The export uses the existing jiti runtime; the caller supplies its own Playwright `test` object, avoiding a second runner instance.
 
-Create the application's small fixture entry, then import its `test` in every protected-preview spec instead of importing `test` directly from Playwright. Continue importing `expect` and Playwright types normally:
+Create the application's fixture entry and import its `test` in every spec that runs against a Preview. Continue importing `expect` and Playwright types normally.
 
 ```ts
 import { test as base } from "@playwright/test"
