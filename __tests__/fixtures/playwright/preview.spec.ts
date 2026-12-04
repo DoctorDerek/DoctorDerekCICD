@@ -21,7 +21,12 @@ if (process.env.PLAYWRIGHT_VERCEL_TRUSTED_OIDC !== "true") {
   test("keeps public and local runs unauthenticated", async ({
     extraHTTPHeaders,
   }) => {
-    expect(extraHTTPHeaders).toEqual({ "x-existing-header": "preserved" })
+    const expectedHeaders: Record<string, string> = {
+      "x-existing-header": "preserved",
+    }
+    if (process.env.PREVIEW_FIXTURE_EXPECT_TOOLBAR === "1")
+      expectedHeaders["x-vercel-skip-toolbar"] = "1"
+    expect(extraHTTPHeaders).toEqual(expectedHeaders)
     expect(requests).toBe(0)
   })
 } else {
@@ -29,6 +34,7 @@ if (process.env.PLAYWRIGHT_VERCEL_TRUSTED_OIDC !== "true") {
     extraHTTPHeaders,
   }) => {
     expect(extraHTTPHeaders?.["x-existing-header"]).toBe("preserved")
+    expect(extraHTTPHeaders?.["x-vercel-skip-toolbar"]).toBe("1")
     expect(extraHTTPHeaders?.["x-vercel-trusted-oidc-idp-token"]).toContain(
       "synthetic-signature",
     )

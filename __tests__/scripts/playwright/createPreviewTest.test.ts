@@ -14,7 +14,22 @@ it.each([
   },
   {
     name: "preserves local headers without requesting an identity",
-    environment: { PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "false" },
+    environment: {
+      PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "false",
+      PREVIEW_FIXTURE_BASE_URL: "http://localhost:3106",
+    },
+    status: 0,
+    expected: "1 passed",
+  },
+  {
+    name: "suppresses the toolbar on a public Preview without credentials",
+    environment: {
+      PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "false",
+      PLAYWRIGHT_TEST_BASE_URL: "https://synthetic-preview.vercel.app/",
+      PREVIEW_FIXTURE_EXPECT_TOOLBAR: "1",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
+    },
     status: 0,
     expected: "1 passed",
   },
@@ -74,6 +89,8 @@ it.each([
           env: {
             ...process.env,
             GITHUB_ACTIONS: "false",
+            PLAYWRIGHT_TEST_BASE_URL: "",
+            PREVIEW_FIXTURE_EXPECT_TOOLBAR: "",
             PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "true",
             ACTIONS_ID_TOKEN_REQUEST_URL:
               "https://synthetic-issuer.example.test",
