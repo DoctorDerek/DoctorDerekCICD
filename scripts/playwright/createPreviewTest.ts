@@ -1,5 +1,6 @@
 import type { test } from "@playwright/test"
-import createPreviewIdentityResolver, {
+import {
+  previewIdentityFromEnvironment,
   type PreviewIdentityResolver,
 } from "./previewIdentity"
 
@@ -31,24 +32,7 @@ export default function createPreviewTest(
           throw new Error(
             "Protected-preview tests require trace recording to be off",
           )
-        const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL
-        const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
-        if (!requestUrl || !requestToken)
-          throw new Error(
-            "Protected previews require GitHub OIDC request credentials",
-          )
-        await provide(
-          createPreviewIdentityResolver({
-            requestUrl,
-            requestToken,
-            maskToken:
-              process.env.GITHUB_ACTIONS === "true"
-                ? (token) => {
-                    process.stdout.write(`::add-mask::${token}\n`)
-                  }
-                : undefined,
-          }),
-        )
+        await provide(previewIdentityFromEnvironment())
       },
       { scope: "worker" },
     ],
