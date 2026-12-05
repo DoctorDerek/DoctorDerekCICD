@@ -29,6 +29,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test --coverage
+      - name: Install browsers for the shared-file proof
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - name: Verify cold concurrency and retained files with isolated workers
+        run: pnpm exec playwright test --config=__tests__/fixtures/shared-preview/playwright.config.ts
       - name: Upload helper coverage
         if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
