@@ -12,6 +12,10 @@ on:
       trusted-oidc:
         type: boolean
         default: false
+      shared-preview-smoke-grep:
+        description: Opt in to shared static files for the full suite and select a small direct Preview smoke by Playwright title
+        type: string
+        default: ""
       prepare-command:
         description: Optional application preparation before running the shared Playwright command
         type: string
@@ -162,8 +166,12 @@ jobs:
             playwright_args+=(--trace=off)
           fi
 
+          playwright_command=(pnpm exec playwright test)
+          if [ -n "$PLAYWRIGHT_DIRECT_SMOKE_GREP" ]; then
+            playwright_command=(node --input-type=module --eval 'import run from "doctorderek-cicd/shared-preview"; process.exitCode = await run(process.argv.slice(1))' --)
+          fi
           set +e
-          pnpm exec playwright test "${playwright_args[@]}" 2>&1 | tee "$RUNNER_TEMP/playwright-output.txt"
+          "${playwright_command[@]}" "${playwright_args[@]}" 2>&1 | tee "$RUNNER_TEMP/playwright-output.txt"
           PLAYWRIGHT_EXIT_CODE=${PIPESTATUS[0]}
           set -e
 
@@ -175,13 +183,17 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
           PLAYWRIGHT_TEST_BASE_URL: ${{ needs.preview-context.outputs.preview-url }}
           PLAYWRIGHT_VERCEL_TRUSTED_OIDC: ${{ inputs.trusted-oidc }}
+          PLAYWRIGHT_DIRECT_SMOKE_GREP: ${{ inputs.shared-preview-smoke-grep }}
+          PLAYWRIGHT_PREVIEW_REVISION: ${{ github.event.deployment.sha }}
 
       - name: Upload Playwright Report
         if: ${{ !cancelled() && steps.playwright.outcome != 'skipped' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: playwright-report
-          path: ${{ inputs.report-paths }}
+          path: |
+            ${{ inputs.report-paths }}
+            ${{ inputs.shared-preview-smoke-grep != '' && format('{0}/test-results-direct-preview/', inputs.application-directory) || '' }}
           if-no-files-found: warn
           retention-days: 14
 

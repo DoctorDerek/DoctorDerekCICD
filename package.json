@@ -7,6 +7,10 @@
     "./playwright": {
       "types": "./scripts/playwright/createPreviewTest.ts",
       "default": "./scripts/playwright/createPreviewTest.mjs"
+    },
+    "./shared-preview": {
+      "types": "./scripts/playwright/runSharedPreview.ts",
+      "default": "./scripts/playwright/runSharedPreview.mjs"
     }
   },
   "scripts": {
