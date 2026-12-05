@@ -89,10 +89,11 @@ export default async function servePreviewFiles(options: {
   const local = new URL("http://127.0.0.1:" + address.port)
 
   async function serve(request: IncomingMessage, response: ServerResponse) {
-    const target = request.url ?? ""
+    const { method, url: target } = request
     if (
       request.headers.host !== local.host ||
-      !target.startsWith("/") ||
+      !method ||
+      !target?.startsWith("/") ||
       target.startsWith("//") ||
       target.includes("\\") ||
       request.headers["sec-fetch-site"] === "cross-site" ||
@@ -101,12 +102,7 @@ export default async function servePreviewFiles(options: {
       response.writeHead(403, { "cache-control": "no-store" }).end()
       return
     }
-    const url = new URL(target, deployment)
-    if (url.origin !== deployment.origin) {
-      response.writeHead(400).end()
-      return
-    }
-    const method = request.method ?? "GET"
+    const url = new URL(deployment.origin + target)
     const kind = staticFileKind(url.pathname)
     const key = kind === "pass-through" ? kind : target
     const counts = traffic.get(key) ?? {

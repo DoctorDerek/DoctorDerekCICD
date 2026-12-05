@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { createWriteStream } from "node:fs"
-import { unlink } from "node:fs/promises"
+import { rm } from "node:fs/promises"
 import type { IncomingMessage } from "node:http"
 import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
@@ -34,7 +34,7 @@ export default function createPreviewFileCache(directory: string) {
       await pipeline(response, createWriteStream(file, { flags: "wx" }))
       if (!response.complete) throw new Error("Incomplete Preview file")
     } catch (error) {
-      await unlink(file).catch(() => undefined)
+      await rm(file, { force: true })
       throw error
     }
     return { kind: "stored", entry: { file, policy }, reused: false }
