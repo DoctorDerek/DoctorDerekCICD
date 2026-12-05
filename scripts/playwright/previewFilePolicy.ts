@@ -1,0 +1,104 @@
+import type { IncomingHttpHeaders } from "node:http"
+import CachePolicy from "http-cache-semantics"
+
+export function staticFileKind(pathname: string) {
+  if (
+    pathname === "/_next/image" ||
+    /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i.test(pathname)
+  )
+    return "image"
+  if (/\.pack$/i.test(pathname)) return "pack"
+  if (/\.[cm]?js$/i.test(pathname)) return "javascript"
+  if (/\.css$/i.test(pathname)) return "css"
+  if (/\.(?:otf|ttf|woff2?)$/i.test(pathname)) return "font"
+  if (
+    /\.(?:json|wasm|webmanifest|bin|mp3|mp4|ogg|webm|wav)$/i.test(pathname) ||
+    pathname.startsWith("/_next/static/")
+  )
+    return "other-static"
+  return "pass-through"
+}
+
+export function endToEndHeaders(headers: IncomingHttpHeaders) {
+  const hopHeaders = new Set([
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "proxy-connection",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    ...(headers.connection ?? "")
+      .toLowerCase()
+      .split(",")
+      .map((name) => name.trim()),
+  ])
+  return Object.fromEntries(
+    Object.entries(headers).filter(
+      ([name, value]) => value !== undefined && !hopHeaders.has(name),
+    ),
+  )
+}
+
+export function canReadSharedFile(request: CachePolicy.HttpRequest) {
+  const headers = request.headers
+  return (
+    request.method === "GET" &&
+    (!headers["content-length"] || headers["content-length"] === "0") &&
+    !Object.keys(headers).some(
+      (key) =>
+        key === "authorization" ||
+        key === "cookie" ||
+        key === "range" ||
+        key.startsWith("if-"),
+    ) &&
+    !/(?:^|,)\s*(?:no-store|no-cache|max-age\s*=\s*"?0"?)\s*(?:,|$)/i.test(
+      String(headers["cache-control"] ?? ""),
+    ) &&
+    !/no-cache/i.test(String(headers.pragma ?? ""))
+  )
+}
+
+export default function reusableFilePolicy(
+  request: CachePolicy.HttpRequest,
+  status: number,
+  headers: IncomingHttpHeaders,
+) {
+  if (
+    status !== 200 ||
+    headers["set-cookie"] ||
+    headers["content-range"] ||
+    String(headers.vary ?? "")
+      .toLowerCase()
+      .split(",")
+      .some((token) => {
+        const name = token.trim()
+        return (
+          name === "*" ||
+          name.startsWith("x-vercel-") ||
+          name.startsWith("x-forwarded-") ||
+          name === "forwarded"
+        )
+      }) ||
+    !/(?:^|,)\s*(?:public\s*(?:,|$)|s-maxage\s*=)/i.test(
+      headers["cache-control"] ?? "",
+    ) ||
+    !/^(?:image\/|font\/|audio\/|video\/|text\/(?:css|javascript)|application\/(?:[\w.+-]*json|(?:x-)?javascript|wasm|octet-stream|font[-/]|vnd\.ms-fontobject))/i.test(
+      headers["content-type"] ?? "",
+    )
+  )
+    return
+  const policy = new CachePolicy(
+    request,
+    { status, headers },
+    { shared: true, cacheHeuristic: 0, immutableMinTimeToLive: 0 },
+  )
+  if (
+    policy.storable() &&
+    !policy.stale() &&
+    policy.satisfiesWithoutRevalidation(request)
+  )
+    return policy
+}

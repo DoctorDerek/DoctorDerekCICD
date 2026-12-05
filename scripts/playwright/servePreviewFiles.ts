@@ -1,0 +1,234 @@
+import { createReadStream } from "node:fs"
+import { mkdtemp, rm } from "node:fs/promises"
+import {
+  createServer,
+  request as requestHttp,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http"
+import { request as requestHttps } from "node:https"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { pipeline } from "node:stream/promises"
+import createPreviewFileCache from "./previewFileCache"
+import {
+  canReadSharedFile,
+  endToEndHeaders,
+  staticFileKind,
+} from "./previewFilePolicy"
+
+export const PREVIEW_READ_TIMEOUT_MS = 60_000
+
+export function isVercelPreview(deployment: URL) {
+  return (
+    deployment.protocol === "https:" &&
+    deployment.hostname.endsWith(".vercel.app") &&
+    !deployment.port &&
+    deployment.href === deployment.origin + "/"
+  )
+}
+export type FileTraffic = {
+  kind: ReturnType<typeof staticFileKind>
+  requests: number
+  upstream: number
+  upstreamGets: number
+  reused: number
+  failures: number
+}
+
+export default async function servePreviewFiles(options: {
+  deployment: URL
+  identity?: () => Promise<string>
+  share: boolean
+}) {
+  const { deployment, identity, share } = options
+  const protectedHost = isVercelPreview(deployment)
+  const localFixture =
+    deployment.protocol === "http:" &&
+    deployment.hostname === "127.0.0.1" &&
+    !identity
+  if (
+    (!protectedHost && !localFixture) ||
+    deployment.href !== deployment.origin + "/"
+  )
+    throw new Error(
+      "Expected one Vercel Preview origin or an uncredentialed loopback fixture",
+    )
+
+  const directory = await mkdtemp(join(tmpdir(), "playwright-preview-"))
+  const cache = createPreviewFileCache(directory)
+  const traffic = new Map<string, FileTraffic>()
+  const active = new Set<Promise<void>>()
+  const shutdown = new AbortController()
+  const server = createServer((request, response) => {
+    const done = serve(request, response)
+      .catch(() => {
+        if (!response.headersSent)
+          response.writeHead(502, { "cache-control": "no-store" }).end()
+        else response.destroy()
+      })
+      .finally(() => active.delete(done))
+    active.add(done)
+  })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject)
+      server.listen(0, "127.0.0.1", () => {
+        server.off("error", reject)
+        resolve()
+      })
+    })
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true })
+    throw error
+  }
+  const address = server.address()
+  if (!address || typeof address === "string")
+    throw new Error("Missing Preview listener address")
+  const local = new URL("http://127.0.0.1:" + address.port)
+
+  async function serve(request: IncomingMessage, response: ServerResponse) {
+    const target = request.url ?? ""
+    if (
+      request.headers.host !== local.host ||
+      !target.startsWith("/") ||
+      target.startsWith("//") ||
+      target.includes("\\") ||
+      request.headers["sec-fetch-site"] === "cross-site" ||
+      (request.headers.origin && request.headers.origin !== local.origin)
+    ) {
+      response.writeHead(403, { "cache-control": "no-store" }).end()
+      return
+    }
+    const url = new URL(target, deployment)
+    if (url.origin !== deployment.origin) {
+      response.writeHead(400).end()
+      return
+    }
+    const method = request.method ?? "GET"
+    const kind = staticFileKind(url.pathname)
+    const key = kind === "pass-through" ? kind : target
+    const counts = traffic.get(key) ?? {
+      kind,
+      requests: 0,
+      upstream: 0,
+      upstreamGets: 0,
+      reused: 0,
+      failures: 0,
+    }
+    traffic.set(key, counts)
+    counts.requests++
+    const headers: IncomingHttpHeaders = endToEndHeaders(request.headers)
+    for (const name of Object.keys(headers)) {
+      if (
+        name.startsWith("x-vercel-") ||
+        name.startsWith("x-forwarded-") ||
+        name === "forwarded"
+      )
+        delete headers[name]
+    }
+    headers.host = deployment.host
+    if (headers.origin === local.origin) headers.origin = deployment.origin
+    if (headers.referer?.startsWith(local.origin + "/"))
+      headers.referer =
+        deployment.origin + headers.referer.slice(local.origin.length)
+    const fileRequest = { method, url: url.href, headers }
+    async function fetchFile() {
+      const upstreamHeaders = { ...headers }
+      if (protectedHost) upstreamHeaders["x-vercel-skip-toolbar"] = "1"
+      if (identity)
+        upstreamHeaders["x-vercel-trusted-oidc-idp-token"] = await identity()
+      counts.upstream++
+      if (method === "GET") counts.upstreamGets++
+      return new Promise<IncomingMessage>((resolve, reject) => {
+        const send =
+          deployment.protocol === "https:" ? requestHttps : requestHttp
+        const upstream = send(
+          url,
+          { method, headers: upstreamHeaders, signal: shutdown.signal },
+          resolve,
+        )
+        upstream.on("error", reject)
+        upstream.setTimeout(PREVIEW_READ_TIMEOUT_MS, () =>
+          upstream.destroy(new Error("Timed out reading a Preview file")),
+        )
+        if (
+          request.headers["content-length"] ||
+          request.headers["transfer-encoding"]
+        ) {
+          request.once("aborted", () => upstream.destroy())
+          request.pipe(upstream)
+        } else upstream.end()
+      })
+    }
+    try {
+      const delivery =
+        share &&
+        kind !== "pass-through" &&
+        !request.headers["transfer-encoding"] &&
+        canReadSharedFile(fileRequest)
+          ? await cache.read(fileRequest, fetchFile)
+          : { kind: "live" as const, response: await fetchFile() }
+      let outgoing: IncomingHttpHeaders
+      if (delivery.kind === "stored") {
+        if (delivery.reused) counts.reused++
+        outgoing = delivery.entry.policy.responseHeaders()
+      } else {
+        outgoing = endToEndHeaders(delivery.response.headers)
+        const upstreamStatus = delivery.response.statusCode ?? 502
+        if (
+          !["GET", "HEAD", "OPTIONS", "TRACE"].includes(method) &&
+          upstreamStatus >= 200 &&
+          upstreamStatus < 400
+        ) {
+          cache.invalidate(url.href)
+          for (const location of [
+            outgoing.location,
+            outgoing["content-location"],
+          ]) {
+            const affected =
+              typeof location === "string" ? URL.parse(location, url) : null
+            if (affected?.origin === deployment.origin)
+              cache.invalidate(affected.href)
+          }
+        }
+        if (outgoing.location) {
+          const redirect = new URL(outgoing.location, url)
+          if (redirect.origin === deployment.origin)
+            outgoing.location =
+              redirect.pathname + redirect.search + redirect.hash
+        }
+      }
+      if (outgoing["access-control-allow-origin"] === deployment.origin)
+        outgoing["access-control-allow-origin"] = local.origin
+      const status =
+        delivery.kind === "stored" ? 200 : (delivery.response.statusCode ?? 502)
+      response.writeHead(status, outgoing)
+      await pipeline(
+        delivery.kind === "stored"
+          ? createReadStream(delivery.entry.file)
+          : delivery.response,
+        response,
+      )
+    } catch (error) {
+      counts.failures++
+      throw error
+    }
+  }
+
+  return {
+    origin: local.origin,
+    traffic,
+    async close() {
+      const closed = new Promise<void>((resolve) =>
+        server.close(() => resolve()),
+      )
+      shutdown.abort()
+      server.closeAllConnections()
+      await closed
+      await Promise.allSettled(active)
+      await rm(directory, { recursive: true, force: true })
+    },
+  }
+}

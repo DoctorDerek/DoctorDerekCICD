@@ -16,6 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@types/http-cache-semantics": "^4",
+    "http-cache-semantics": "^4",
     "jiti": "^2"
   },
   "peerDependencies": {
