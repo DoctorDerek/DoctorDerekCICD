@@ -31,22 +31,23 @@ The solo example contains DoctorDerek.com values; the monorepo example contains 
 
 ### Inputs
 
-| Input                     | Source of truth                                                         | Default                                                      |
-| ------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `application-directory`   | Working directory for application test/typecheck commands               | `.`                                                          |
-| `node-version-file`       | Existing Node version file, workspace-relative                          | `.node-version`                                              |
-| `typecheck-command`       | Existing complete web/shared/native typecheck command                   | Required                                                     |
-| `vitest-command`          | Existing application coverage command, retaining failure-time coverage  | `pnpm exec vitest run --coverage --coverage.reportOnFailure` |
-| `coverage-files`          | Actual LCOV files, comma-separated for multiple contributors            | `coverage/lcov.info`                                         |
-| `coverage-artifact-paths` | Actual coverage directories, newline-separated                          | `coverage/`                                                  |
-| `native-command`          | Existing native-renderer Jest coverage command                          | Empty; native job skipped                                    |
-| `native-coverage-files`   | Existing native LCOV path                                               | `coverage/native/lcov.info`                                  |
-| `prepare-command`         | Optional application preparation before shared browser-test execution   | Empty; preparation skipped                                   |
-| `job-timeout-minutes`     | Complete Playwright job ceiling, positive integer at most 360           | `75`                                                         |
-| `suite-timeout-minutes`   | Playwright suite ceiling, positive integer smaller than the job ceiling | `60`                                                         |
-| `report-paths`            | HTML report and test-results directories, newline-separated             | `playwright-report/` and `test-results/`                     |
-| `trusted-oidc`            | Existing working Vercel Trusted Sources configuration                   | `false`                                                      |
-| `production-url`          | Canonical public Production URL                                         | Required                                                     |
+| Input                       | Source of truth                                                                                   | Default                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `application-directory`     | Working directory for application test/typecheck commands                                         | `.`                                                          |
+| `node-version-file`         | Existing Node version file, workspace-relative                                                    | `.node-version`                                              |
+| `typecheck-command`         | Existing complete web/shared/native typecheck command                                             | Required                                                     |
+| `vitest-command`            | Existing application coverage command, retaining failure-time coverage                            | `pnpm exec vitest run --coverage --coverage.reportOnFailure` |
+| `coverage-files`            | Actual LCOV files, comma-separated for multiple contributors                                      | `coverage/lcov.info`                                         |
+| `coverage-artifact-paths`   | Actual coverage directories, newline-separated                                                    | `coverage/`                                                  |
+| `native-command`            | Existing native-renderer Jest coverage command                                                    | Empty; native job skipped                                    |
+| `native-coverage-files`     | Existing native LCOV path                                                                         | `coverage/native/lcov.info`                                  |
+| `prepare-command`           | Optional application preparation before shared browser-test execution                             | Empty; preparation skipped                                   |
+| `job-timeout-minutes`       | Complete Playwright job ceiling, positive integer at most 360                                     | `75`                                                         |
+| `suite-timeout-minutes`     | Playwright suite ceiling, positive integer smaller than the job ceiling                           | `60`                                                         |
+| `report-paths`              | HTML report and test-results directories, newline-separated                                       | `playwright-report/` and `test-results/`                     |
+| `trusted-oidc`              | Existing working Vercel Trusted Sources configuration                                             | `false`                                                      |
+| `shared-preview-smoke-grep` | Playwright title expression for the direct smoke when sharing finished Preview files within a job | Empty uses the existing direct suite                         |
+| `production-url`            | Canonical public Production URL                                                                   | Required                                                     |
 
 The quality workflow accepts the explicit optional `CODECOV_TOKEN` secret. Do not use `secrets: inherit`. Preserve the caller examples’ triggers, concurrency, and permissions: quality includes artifact access and PR comments; Preview includes OIDC permissions; Lighthouse includes deployment access and Pages publication. Do not change account settings during adoption.
 
@@ -151,6 +152,14 @@ The default complete-job ceiling is 75 minutes; the Playwright suite ceiling is 
 Use the shared fixture for public and protected Preview tests. Set the application's Playwright `baseURL` from `PLAYWRIGHT_TEST_BASE_URL`, the deployment URL validated by the workflow. The fixture preserves application headers and sends `x-vercel-skip-toolbar: 1` on automated Preview requests so taps and keyboard input reach the product. Human reviewers can open the same URL with their usual toolbar. [Vercel toolbar settings for automation](https://vercel.com/docs/vercel-toolbar/managing-toolbar#disable-toolbar-for-automation)
 
 Use `trusted-oidc: false` for public Previews. For an existing OIDC-protected Preview, use `trusted-oidc: true`. The fixture requests and renews the GitHub identity as needed. Protected runs force `--trace=off`. Public and local runs retain their configured trace behavior.
+
+#### Shared Preview files
+
+To opt in, pin the workflow and the consumer’s `doctorderek-cicd` dependency to the same reviewed revision. Set `shared-preview-smoke-grep` to a small existing Playwright title that exercises the deployment directly. The complete suite then runs against one loopback origin serving that deployment’s finished files. Both phases share the job’s suite time budget, and either can fail the job.
+
+The broad suite receives an uncredentialed local `PLAYWRIGHT_TEST_BASE_URL`. Its `PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL` identifies the Preview whose build-time behavior it is exercising. Browser contexts stay independent. Files with a fresh, explicitly shared response can be reused across workers. Private responses, ranges, revalidation and redirects reach Preview. The browser’s own HTTP cache and service worker continue to run normally.
+
+The HTML report includes `shared-preview-traffic.json` with deployment identity, observation windows and upstream attempts. Each static target is identified by the SHA-256 of its request path and query. Compare the direct smoke and broad-suite windows with provider request counts to include any requests that reached the deployment outside the local source.
 
 #### Canonical protected-preview identity lifecycle
 
