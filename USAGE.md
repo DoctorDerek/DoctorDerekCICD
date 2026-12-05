@@ -155,7 +155,7 @@ Use `trusted-oidc: false` for public Previews. For an existing OIDC-protected Pr
 
 #### Shared Preview files
 
-To opt in, pin the workflow and the consumer’s `doctorderek-cicd` dependency to the same reviewed revision. Set `shared-preview-smoke-grep` to a small existing Playwright title that exercises the deployment directly. The complete suite then runs against one loopback origin serving that deployment’s finished files. Both phases share the job’s suite time budget, and either can fail the job.
+To opt in, pin the workflow and the consumer’s `doctorderek-cicd` dependency to the same reviewed revision. Set `shared-preview-smoke-grep` to a small existing Playwright title that exercises the deployment directly. The complete suite then runs against one loopback origin serving that deployment’s finished files. Both phases share the job’s suite time budget, and either can fail the job. Cancelling the smoke stops the job before the full suite starts.
 
 The broad suite receives an uncredentialed local `PLAYWRIGHT_TEST_BASE_URL`. Its `PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL` identifies the Preview whose build-time behavior it is exercising. Browser contexts stay independent. Files with a fresh, explicitly shared response can be reused across workers. Private responses, ranges, revalidation and redirects reach Preview. The browser’s own HTTP cache and service worker continue to run normally.
 

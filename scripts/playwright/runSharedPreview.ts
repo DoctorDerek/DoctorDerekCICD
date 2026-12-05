@@ -18,7 +18,9 @@ function runPlaywright(args: string[], env: NodeJS.ProcessEnv) {
       env,
       stdio: "inherit",
     })
+    let interrupted = false
     const stop = () => {
+      interrupted = true
       child.kill("SIGTERM")
     }
     process.once("SIGINT", stop)
@@ -27,7 +29,9 @@ function runPlaywright(args: string[], env: NodeJS.ProcessEnv) {
     child.once("close", (code) => {
       process.off("SIGINT", stop)
       process.off("SIGTERM", stop)
-      done(code ?? 1)
+      if (interrupted || code === null)
+        reject(new Error("Playwright was interrupted"))
+      else done(code)
     })
   })
 }
