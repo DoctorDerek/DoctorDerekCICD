@@ -1,0 +1,192 @@
+import { ChildProcess, spawn } from "node:child_process"
+import { createHash } from "node:crypto"
+import { appendFile, mkdir, writeFile } from "node:fs/promises"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { previewIdentityFromEnvironment } from "@/scripts/playwright/previewIdentity"
+import servePreviewFiles from "@/scripts/playwright/servePreviewFiles"
+
+vi.mock("node:child_process", async (original) => ({
+  ...(await original<typeof import("node:child_process")>()),
+  spawn: vi.fn(),
+}))
+vi.mock("node:fs/promises", async (original) => ({
+  ...(await original<typeof import("node:fs/promises")>()),
+  appendFile: vi.fn(),
+  mkdir: vi.fn(),
+  writeFile: vi.fn(),
+}))
+vi.mock("@/scripts/playwright/servePreviewFiles", async (original) => ({
+  ...(await original<
+    typeof import("@/scripts/playwright/servePreviewFiles")
+  >()),
+  default: vi.fn(),
+}))
+vi.mock("@/scripts/playwright/previewIdentity", () => ({
+  previewIdentityFromEnvironment: vi.fn(),
+}))
+
+const { default: runSharedPreview } = await vi.importActual<
+  typeof import("@/scripts/playwright/runSharedPreview")
+>("@/scripts/playwright/runSharedPreview.ts")
+const close = vi.fn(async () => undefined)
+const counts = {
+  requests: 3,
+  upstream: 1,
+  upstreamGets: 1,
+  reused: 2,
+  failures: 0,
+}
+const source = {
+  origin: "http://127.0.0.1:4312",
+  close,
+  traffic: new Map([
+    ["/art.pack?fixture=1", { kind: "pack" as const, ...counts }],
+  ]),
+}
+function children(onRun: (child: ChildProcess, index: number) => void) {
+  let index = 0
+  vi.mocked(spawn).mockImplementation(() => {
+    const child = new ChildProcess()
+    const phase = index++
+    queueMicrotask(() => onRun(child, phase))
+    return child
+  })
+}
+beforeEach(() => {
+  vi.stubEnv("PLAYWRIGHT_TEST_BASE_URL", "https://fixture.vercel.app")
+  vi.stubEnv("PLAYWRIGHT_DIRECT_SMOKE_GREP", "deployment health")
+  vi.stubEnv("PLAYWRIGHT_SUITE_TIMEOUT_MS", "9000")
+  vi.stubEnv("PLAYWRIGHT_VERCEL_TRUSTED_OIDC", "false")
+  vi.stubEnv("PLAYWRIGHT_HTML_OUTPUT_DIR", "")
+  vi.stubEnv("GITHUB_STEP_SUMMARY", "")
+  vi.mocked(servePreviewFiles).mockResolvedValue(source)
+  children((child) => child.emit("close", 0))
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+  vi.unstubAllEnvs()
+})
+
+it.each([
+  ["PLAYWRIGHT_TEST_BASE_URL", undefined, /Invalid URL/],
+  ["PLAYWRIGHT_TEST_BASE_URL", "https://fixture.invalid", /Preview origin/],
+  ["PLAYWRIGHT_DIRECT_SMOKE_GREP", undefined, /smoke selection/],
+  ["PLAYWRIGHT_DIRECT_SMOKE_GREP", "  ", /smoke selection/],
+  ["PLAYWRIGHT_SUITE_TIMEOUT_MS", "0", /time budget/],
+  ["PLAYWRIGHT_SUITE_TIMEOUT_MS", "unknown", /time budget/],
+] as const)(
+  "rejects unusable workflow input %s=%s before spawning a client",
+  async (key, value, message) => {
+    vi.stubEnv(key, value)
+    await expect(runSharedPreview([])).rejects.toThrow(message)
+    expect(spawn).not.toHaveBeenCalled()
+  },
+)
+
+it("cleans up an interrupted full suite and still writes its traffic report", async () => {
+  const previous = process.listeners("SIGTERM")
+  const kills: string[] = []
+  children((child, phase) => {
+    if (phase === 1) {
+      vi.spyOn(child, "kill").mockImplementation((signal) => {
+        kills.push(String(signal))
+        return true
+      })
+      const listener = process
+        .listeners("SIGTERM")
+        .find((entry) => !previous.includes(entry))
+      if (!listener) throw new Error("Missing child termination listener")
+      listener("SIGTERM")
+      child.emit("close", 130)
+    } else child.emit("close", 0)
+  })
+  await expect(runSharedPreview([])).rejects.toThrow(
+    "Playwright was interrupted",
+  )
+  expect(kills).toEqual(["SIGTERM"])
+  expect(process.listeners("SIGTERM")).toEqual(previous)
+  expect(close).toHaveBeenCalledOnce()
+  expect(mkdir).toHaveBeenCalledWith("playwright-report", { recursive: true })
+  const report = JSON.parse(String(vi.mocked(writeFile).mock.calls[0][1]))
+  expect(report).toMatchObject({
+    totals: counts,
+    files: [
+      {
+        ...counts,
+        fileId: createHash("sha256")
+          .update("/art.pack?fixture=1")
+          .digest("hex"),
+      },
+    ],
+    directExit: 0,
+    broadExit: 1,
+  })
+  expect(appendFile).not.toHaveBeenCalled()
+})
+
+it("ends the job when the smoke subprocess is terminated before the full suite", async () => {
+  children((child) => child.emit("close", null, "SIGTERM"))
+  await expect(runSharedPreview([])).rejects.toThrow(
+    "Playwright was interrupted",
+  )
+  expect(spawn).toHaveBeenCalledTimes(1)
+  expect(servePreviewFiles).not.toHaveBeenCalled()
+})
+
+it("records the direct and full-suite results and the shared traffic in the requested summary", async () => {
+  vi.stubEnv("GITHUB_STEP_SUMMARY", "summary.md")
+  vi.stubEnv("PLAYWRIGHT_HTML_OUTPUT_DIR", "custom-report")
+  expect(
+    await runSharedPreview(["--workers=2", "--global-timeout=100000"]),
+  ).toBe(0)
+  expect(mkdir).toHaveBeenCalledWith("custom-report", { recursive: true })
+  expect(appendFile).toHaveBeenCalledWith(
+    "summary.md",
+    expect.stringContaining("| 3 | 1 | 1 | 2 | 0 |"),
+  )
+  expect(vi.mocked(spawn).mock.calls[1]?.[1]).toContain("--workers=2")
+})
+
+it("shares a pending credential renewal across concurrent acquisitions and permits a later retry", async () => {
+  vi.stubEnv("PLAYWRIGHT_VERCEL_TRUSTED_OIDC", "true")
+  const resolveIdentity = vi
+    .fn()
+    .mockResolvedValueOnce({ token: "first" })
+    .mockRejectedValueOnce(new Error("temporary identity error"))
+    .mockResolvedValueOnce({ token: "next" })
+  vi.mocked(previewIdentityFromEnvironment).mockReturnValue(resolveIdentity)
+  vi.mocked(servePreviewFiles).mockImplementation(async ({ identity }) => {
+    if (!identity) throw new Error("Expected the parent identity")
+    expect(await Promise.all([identity(), identity()])).toEqual([
+      "first",
+      "first",
+    ])
+    await expect(identity()).rejects.toThrow("temporary identity error")
+    expect(await identity()).toBe("next")
+    return source
+  })
+  expect(await runSharedPreview([])).toBe(0)
+  expect(resolveIdentity).toHaveBeenCalledTimes(3)
+})
+
+it.each(["direct", "server startup"] as const)(
+  "enforces the single deadline after %s",
+  async (stage) => {
+    let now = 0
+    vi.spyOn(Date, "now").mockImplementation(() => now)
+    children((child) => {
+      if (stage === "direct") now = 9000
+      child.emit("close", 0)
+    })
+    vi.mocked(servePreviewFiles).mockImplementation(async () => {
+      now = 9000
+      return source
+    })
+    await expect(runSharedPreview([])).rejects.toThrow(
+      stage === "direct" ? /Direct Preview exhausted/ : /No time left/,
+    )
+    expect(spawn).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(stage === "direct" ? 0 : 1)
+  },
+)

@@ -8,6 +8,25 @@ export type PreviewIdentityResolver = (
   requiredValidityMs: number,
 ) => Promise<PreviewIdentityResolution>
 
+export function previewIdentityFromEnvironment() {
+  const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL
+  const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
+  if (!requestUrl || !requestToken)
+    throw new Error(
+      "Protected previews require GitHub OIDC request credentials",
+    )
+  return createPreviewIdentityResolver({
+    requestUrl,
+    requestToken,
+    maskToken:
+      process.env.GITHUB_ACTIONS === "true"
+        ? (token) => {
+            process.stdout.write(`::add-mask::${token}\n`)
+          }
+        : undefined,
+  })
+}
+
 function readPreviewIdentity(payload: unknown): PreviewIdentity {
   if (
     typeof payload !== "object" ||
