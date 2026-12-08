@@ -116,7 +116,8 @@ export default function previewFilePolicy(
     { shared: true, cacheHeuristic: 0, immutableMinTimeToLive: 0 },
   )
   if (!policy.storable()) return "not-storable"
-  if (policy.stale()) return policy.maxAge() === 0 ? "zero-freshness" : "expired"
+  if (policy.stale())
+    return policy.maxAge() === 0 ? "zero-freshness" : "expired"
   if (!policy.satisfiesWithoutRevalidation(request))
     return "requires-revalidation"
   return policy

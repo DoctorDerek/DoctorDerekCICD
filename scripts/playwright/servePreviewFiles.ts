@@ -191,7 +191,11 @@ export default async function servePreviewFiles(options: {
     let stage: FailureReason = "acquisition"
     try {
       const delivery = bypass
-        ? { kind: "live" as const, decision: bypass, response: await fetchFile() }
+        ? ({
+            kind: "live",
+            decision: bypass,
+            response: await fetchFile(),
+          } as const)
         : await cache.read(fileRequest, fetchFile)
       decision = delivery.decision
       stage = "response"

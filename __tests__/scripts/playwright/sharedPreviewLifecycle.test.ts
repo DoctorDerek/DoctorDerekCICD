@@ -154,6 +154,14 @@ it("records the direct and full-suite results and the shared traffic in the requ
     "summary.md",
     expect.stringContaining("| 3 | 1 | 1 | 2 | 0 |"),
   )
+  expect(appendFile).toHaveBeenCalledWith(
+    "summary.md",
+    expect.stringContaining("| pack | hit × 1, joined × 1, stored × 1 | — |"),
+  )
+  for (const output of [writeFile, appendFile])
+    expect(String(vi.mocked(output).mock.calls[0][1])).not.toContain(
+      "fixture=1",
+    )
   expect(vi.mocked(spawn).mock.calls[1]?.[1]).toContain("--workers=2")
 })
 
