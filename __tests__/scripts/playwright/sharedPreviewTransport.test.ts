@@ -8,6 +8,7 @@ import {
   type RequestOptions,
 } from "node:http"
 import { once } from "node:events"
+import { text } from "node:stream/consumers"
 import { afterEach, expect, it, vi } from "vitest"
 import { listen, stop } from "@/__tests__/fixtures/shared-preview/loopback"
 import servePreviewFiles from "@/scripts/playwright/servePreviewFiles"
@@ -207,6 +208,50 @@ it("terminates a pass-through client stream interrupted after its first bytes", 
   await expect.poll(() => server.traffic.get("pass-through")?.failures).toBe(1)
   expect(server.traffic.get("pass-through")?.failureReasons).toEqual({
     "upstream-read": 1,
+  })
+})
+
+it("names the explicit opt-out when an otherwise reusable file is fetched twice", async () => {
+  let reads = 0
+  const origin = await counted((_req, res) => {
+    res
+      .writeHead(200, {
+        "content-type": "application/json",
+        "cache-control": "public,max-age=60",
+      })
+      .end(String(++reads))
+  })
+  const server = await servePreviewFiles({ deployment: origin, share: false })
+  release.push(server.close)
+  for (const value of [1, 2]) {
+    const response = await fetch(server.origin + "/catalog.json")
+    expect(await response.json()).toBe(value)
+  }
+  expect(server.traffic.get("/catalog.json")).toMatchObject({
+    requests: 2,
+    upstreamGets: 2,
+    reused: 0,
+    decisions: { "sharing-disabled": 2 },
+  })
+})
+
+it("forwards a chunked upload on a static target and records the transfer bypass first", async () => {
+  const origin = await counted((req, res) => req.pipe(res))
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  release.push(server.close)
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    const upload = httpRequest(
+      server.origin + "/catalog.json",
+      { method: "POST" },
+      resolve,
+    )
+    upload.on("error", reject)
+    upload.write("first")
+    upload.end("last")
+  })
+  expect(await text(response)).toBe("firstlast")
+  expect(server.traffic.get("/catalog.json")?.decisions).toEqual({
+    "transfer-encoding": 1,
   })
 })
 

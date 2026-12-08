@@ -3,6 +3,7 @@ import { mkdtemp, rmdir } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PassThrough, Readable, Writable } from "node:stream"
+import { finished } from "node:stream/promises"
 import { expect, it } from "vitest"
 import transferPreviewBytes from "@/scripts/playwright/previewTransfer"
 
@@ -29,6 +30,21 @@ it("keeps the original failure side when the pipeline tears down both streams", 
   } finally {
     await rmdir(dir)
   }
+})
+
+it("keeps an unobserved transfer failure unattributed when the response already finished", async () => {
+  const response = new PassThrough()
+  response.resume()
+  response.end()
+  await finished(response)
+  await expect(
+    transferPreviewBytes(
+      Readable.from(["late bytes"]),
+      response,
+      "cache-read",
+      "client-write",
+    ),
+  ).rejects.toMatchObject({ reason: "transfer" })
 })
 
 it("reports a closed cache destination without blaming the browser", async () => {
