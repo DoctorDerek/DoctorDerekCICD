@@ -16,9 +16,13 @@ import {
   requestBypassReason,
   staticFileKind,
 } from "./previewFilePolicy"
-import transferPreviewBytes, { PreviewTransferError } from "./previewTransfer"
+import transferPreviewBytes, {
+  PreviewTransferError,
+  upstreamErrorSample,
+} from "./previewTransfer"
 
 export const PREVIEW_READ_TIMEOUT_MS = 60_000
+const MAX_UPSTREAM_ERROR_SAMPLES = 64
 
 export function isVercelPreview(deployment: URL) {
   return (
@@ -73,6 +77,7 @@ export default async function servePreviewFiles(options: {
   const directory = await mkdtemp(join(tmpdir(), "playwright-preview-"))
   const cache = createPreviewFileCache(directory)
   const traffic = new Map<string, FileTraffic>()
+  const upstreamErrorSamples: ReturnType<typeof upstreamErrorSample>[] = []
   const active = new Set<Promise<void>>()
   const shutdown = new AbortController()
   const server = createServer((request, response) => {
@@ -148,6 +153,10 @@ export default async function servePreviewFiles(options: {
       headers.referer =
         deployment.origin + headers.referer.slice(local.origin.length)
     const fileRequest = { method, url: url.href, headers }
+    function interruptionReason() {
+      if (shutdown.signal.aborted) return "during-shutdown"
+      if (request.destroyed && !request.complete) return "client-upload"
+    }
     async function fetchFile() {
       const upstreamHeaders = { ...headers }
       if (protectedHost) upstreamHeaders["x-vercel-skip-toolbar"] = "1"
@@ -160,26 +169,46 @@ export default async function servePreviewFiles(options: {
       }
       counts.upstream++
       if (method === "GET") counts.upstreamGets++
-      return new Promise<IncomingMessage>((resolve, reject) => {
-        const send =
-          deployment.protocol === "https:" ? requestHttps : requestHttp
-        const upstream = send(
-          url,
-          { method, headers: upstreamHeaders, signal: shutdown.signal },
-          resolve,
-        )
-        upstream.on("error", reject)
-        upstream.setTimeout(PREVIEW_READ_TIMEOUT_MS, () =>
-          upstream.destroy(new PreviewTransferError("upstream-timeout")),
-        )
+      const started = performance.now()
+      const { promise, resolve, reject } =
+        Promise.withResolvers<IncomingMessage>()
+      const send = deployment.protocol === "https:" ? requestHttps : requestHttp
+      const upstream = send(
+        url,
+        { method, headers: upstreamHeaders, signal: shutdown.signal },
+        resolve,
+      )
+      upstream.on("error", reject)
+      upstream.setTimeout(PREVIEW_READ_TIMEOUT_MS, () =>
+        upstream.destroy(new PreviewTransferError("upstream-timeout")),
+      )
+      if (
+        request.headers["content-length"] ||
+        request.headers["transfer-encoding"]
+      ) {
+        request.once("aborted", () => upstream.destroy())
+        request.pipe(upstream)
+      } else upstream.end()
+      try {
+        return await promise
+      } catch (error) {
         if (
-          request.headers["content-length"] ||
-          request.headers["transfer-encoding"]
+          !interruptionReason() &&
+          upstreamErrorSamples.length < MAX_UPSTREAM_ERROR_SAMPLES
         ) {
-          request.once("aborted", () => upstream.destroy())
-          request.pipe(upstream)
-        } else upstream.end()
-      })
+          upstreamErrorSamples.push(
+            upstreamErrorSample(error, {
+              kind,
+              method,
+              destination: request.headers["sec-fetch-dest"],
+              reusedSocket: upstream.reusedSocket,
+              clientClosed: response.destroyed,
+              started,
+            }),
+          )
+        }
+        throw error
+      }
     }
     const bypass = requestBypassReason({
       ...fileRequest,
@@ -247,9 +276,9 @@ export default async function servePreviewFiles(options: {
     } catch (error) {
       if (stage === "acquisition")
         recordDecision(bypass ?? "acquisition-failed")
-      if (shutdown.signal.aborted) stage = "during-shutdown"
-      else if (request.destroyed && !request.complete) stage = "client-upload"
-      else if (error instanceof PreviewTransferError) stage = error.reason
+      stage =
+        interruptionReason() ??
+        (error instanceof PreviewTransferError ? error.reason : stage)
       counts.failures++
       counts.failureReasons[stage] = (counts.failureReasons[stage] ?? 0) + 1
       throw error
@@ -259,6 +288,7 @@ export default async function servePreviewFiles(options: {
   return {
     origin: local.origin,
     traffic,
+    upstreamErrorSamples,
     async close() {
       const closed = new Promise<void>((resolve) =>
         server.close(() => resolve()),

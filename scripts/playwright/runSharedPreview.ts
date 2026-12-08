@@ -132,6 +132,7 @@ export default async function runSharedPreview(args: string[]) {
       broadExit: broad,
       totals,
       files,
+      upstreamErrorSamples: source.upstreamErrorSamples,
     }
     const folder = process.env.PLAYWRIGHT_HTML_OUTPUT_DIR || "playwright-report"
     await mkdir(folder, { recursive: true })
