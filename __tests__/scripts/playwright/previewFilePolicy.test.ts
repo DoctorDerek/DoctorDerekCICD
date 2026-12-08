@@ -6,8 +6,8 @@ import { join } from "node:path"
 import { afterEach, expect, it, vi } from "vitest"
 import createPreviewFileCache from "@/scripts/playwright/previewFileCache"
 import reusableFilePolicy, {
-  canReadSharedFile,
   endToEndHeaders,
+  requestBypassReason,
   staticFileKind,
 } from "@/scripts/playwright/previewFilePolicy"
 
@@ -55,14 +55,14 @@ it("preserves only end-to-end fields and requires explicit, compatible public ca
     headers: {},
   }
   expect(
-    canReadSharedFile({ ...read, headers: { "content-length": "0" } }),
-  ).toBe(true)
+    requestBypassReason({ ...read, headers: { "content-length": "0" } }),
+  ).toBeUndefined()
   expect(
-    canReadSharedFile({ ...read, headers: { "content-length": "8" } }),
-  ).toBe(false)
-  expect(canReadSharedFile({ ...read, headers: { pragma: "no-cache" } })).toBe(
-    false,
-  )
+    requestBypassReason({ ...read, headers: { "content-length": "8" } }),
+  ).toBe("request-body")
+  expect(
+    requestBypassReason({ ...read, headers: { pragma: "no-cache" } }),
+  ).toBe("request-cache-control")
   for (const headers of [
     { "content-type": "image/webp" },
     { "cache-control": "public,max-age=120" },

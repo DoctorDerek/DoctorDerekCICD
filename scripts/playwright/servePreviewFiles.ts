@@ -13,8 +13,8 @@ import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
 import createPreviewFileCache from "./previewFileCache"
 import {
-  canReadSharedFile,
   endToEndHeaders,
+  requestBypassReason,
   staticFileKind,
 } from "./previewFilePolicy"
 
@@ -163,7 +163,7 @@ export default async function servePreviewFiles(options: {
         share &&
         kind !== "pass-through" &&
         !request.headers["transfer-encoding"] &&
-        canReadSharedFile(fileRequest)
+        !requestBypassReason(fileRequest)
           ? await cache.read(fileRequest, fetchFile)
           : { kind: "live" as const, response: await fetchFile() }
       let outgoing: IncomingHttpHeaders

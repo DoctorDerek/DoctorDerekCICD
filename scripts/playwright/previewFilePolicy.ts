@@ -42,23 +42,23 @@ export function endToEndHeaders(headers: IncomingHttpHeaders) {
   )
 }
 
-export function canReadSharedFile(request: CachePolicy.HttpRequest) {
+export function requestBypassReason(request: CachePolicy.HttpRequest) {
   const headers = request.headers
-  return (
-    request.method === "GET" &&
-    (!headers["content-length"] || headers["content-length"] === "0") &&
-    !Object.keys(headers).some(
-      (key) =>
-        key === "authorization" ||
-        key === "cookie" ||
-        key === "range" ||
-        key.startsWith("if-"),
-    ) &&
-    !/(?:^|,)\s*(?:no-store|no-cache|max-age\s*=\s*"?0"?)\s*(?:,|$)/i.test(
+  if (request.method !== "GET") return "method"
+  if (headers["content-length"] && headers["content-length"] !== "0")
+    return "request-body"
+  const names = Object.keys(headers)
+  if (names.includes("authorization")) return "authorization"
+  if (names.includes("cookie")) return "cookie"
+  if (names.includes("range")) return "range"
+  if (names.some((name) => name.startsWith("if-"))) return "conditional"
+  if (
+    /(?:^|,)\s*(?:no-store|no-cache|max-age\s*=\s*"?0"?)\s*(?:,|$)/i.test(
       String(headers["cache-control"] ?? ""),
-    ) &&
-    !/no-cache/i.test(String(headers.pragma ?? ""))
+    ) ||
+    /no-cache/i.test(String(headers.pragma ?? ""))
   )
+    return "request-cache-control"
 }
 
 export default function reusableFilePolicy(
