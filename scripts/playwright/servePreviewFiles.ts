@@ -168,7 +168,7 @@ export default async function servePreviewFiles(options: {
           : { kind: "live" as const, response: await fetchFile() }
       let outgoing: IncomingHttpHeaders
       if (delivery.kind === "stored") {
-        if (delivery.reused) counts.reused++
+        if (delivery.decision !== "stored") counts.reused++
         outgoing = delivery.entry.policy.responseHeaders()
       } else {
         outgoing = endToEndHeaders(delivery.response.headers)

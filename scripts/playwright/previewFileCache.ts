@@ -5,12 +5,16 @@ import type { IncomingMessage } from "node:http"
 import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
 import type CachePolicy from "http-cache-semantics"
-import reusableFilePolicy from "./previewFilePolicy"
+import previewFilePolicy, { type ResponseBypass } from "./previewFilePolicy"
 
 type StoredFile = Readonly<{ file: string; policy: CachePolicy }>
-type Delivery =
-  | { kind: "live"; response: IncomingMessage }
-  | { kind: "stored"; entry: StoredFile; reused: boolean }
+export type Delivery =
+  | {
+      kind: "live"
+      response: IncomingMessage
+      decision: ResponseBypass | "unshared-after-wait"
+    }
+  | { kind: "stored"; entry: StoredFile; decision: "stored" | "joined" | "hit" }
 type Request = CachePolicy.HttpRequest & { url: string }
 type FetchFile = () => Promise<IncomingMessage>
 
@@ -23,12 +27,13 @@ export default function createPreviewFileCache(directory: string) {
     fetchFile: FetchFile,
   ): Promise<Delivery> {
     const response = await fetchFile()
-    const policy = reusableFilePolicy(
+    const policy = previewFilePolicy(
       request,
       response.statusCode ?? 0,
       response.headers,
     )
-    if (!policy) return { kind: "live", response }
+    if (typeof policy === "string")
+      return { kind: "live", response, decision: policy }
     const file = join(directory, randomUUID())
     try {
       await pipeline(response, createWriteStream(file, { flags: "wx" }))
@@ -37,7 +42,7 @@ export default function createPreviewFileCache(directory: string) {
       await rm(file, { force: true })
       throw error
     }
-    return { kind: "stored", entry: { file, policy }, reused: false }
+    return { kind: "stored", entry: { file, policy }, decision: "stored" }
   }
 
   async function read(
@@ -46,12 +51,18 @@ export default function createPreviewFileCache(directory: string) {
   ): Promise<Delivery> {
     const group: FilesAtUrl = files.get(request.url) ?? { variants: [] }
     files.set(request.url, group)
+    let waitedFor: StoredFile | undefined
     for (;;) {
       const entry = group.variants.find(
         ({ policy }) =>
           !policy.stale() && policy.satisfiesWithoutRevalidation(request),
       )
-      if (entry) return { kind: "stored", entry, reused: true }
+      if (entry)
+        return {
+          kind: "stored",
+          entry,
+          decision: entry === waitedFor ? "joined" : "hit",
+        }
       if (!group.pending) {
         group.pending = acquire(request, fetchFile)
           .then((result) => {
@@ -70,7 +81,12 @@ export default function createPreviewFileCache(directory: string) {
       }
       const result = await group.pending
       if (result.kind === "live")
-        return { kind: "live", response: await fetchFile() }
+        return {
+          kind: "live",
+          response: await fetchFile(),
+          decision: "unshared-after-wait",
+        }
+      waitedFor = result.entry
     }
   }
   return { read, invalidate: (url: string) => files.delete(url) }

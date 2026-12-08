@@ -3,9 +3,10 @@ import { IncomingMessage } from "node:http"
 import { Socket } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import CachePolicy from "http-cache-semantics"
 import { afterEach, expect, it, vi } from "vitest"
 import createPreviewFileCache from "@/scripts/playwright/previewFileCache"
-import reusableFilePolicy, {
+import previewFilePolicy, {
   endToEndHeaders,
   requestBypassReason,
   staticFileKind,
@@ -63,32 +64,22 @@ it("preserves only end-to-end fields and requires explicit, compatible public ca
   expect(
     requestBypassReason({ ...read, headers: { pragma: "no-cache" } }),
   ).toBe("request-cache-control")
-  for (const headers of [
-    { "content-type": "image/webp" },
-    { "cache-control": "public,max-age=120" },
-    {
-      "cache-control": "public,max-age=120",
-      "content-type": "image/webp",
-      "content-range": "bytes 0-3/8",
-    },
-    {
-      "cache-control": "public,max-age=120",
-      "content-type": "image/webp",
-      vary: "X-Forwarded-For",
-    },
-    {
-      "cache-control": "public,max-age=120",
-      "content-type": "image/webp",
-      vary: "Forwarded",
-    },
-  ])
-    expect(reusableFilePolicy(read, 200, headers)).toBeUndefined()
+  const image = { "content-type": "image/webp" }
+  const fresh = { "cache-control": "public,max-age=120" }
+  for (const [headers, reason] of [
+    [image, "no-shared-directive"],
+    [fresh, "missing-type"],
+    [{ ...image, ...fresh, "content-range": "bytes 0-3/8" }, "content-range"],
+    [{ ...image, ...fresh, vary: "X-Forwarded-For" }, "unsafe-vary"],
+    [{ ...image, ...fresh, vary: "Forwarded" }, "unsafe-vary"],
+  ] as const)
+    expect(previewFilePolicy(read, 200, headers)).toBe(reason)
   expect(
-    reusableFilePolicy(read, 200, {
+    previewFilePolicy(read, 200, {
       "cache-control": "s-maxage=60",
       "content-type": "image/webp",
     }),
-  ).toBeDefined()
+  ).toBeInstanceOf(CachePolicy)
 })
 it("never retains an incomplete response and reacquires an expired representation", async () => {
   const dir = await mkdtemp(join(tmpdir(), "preview-cache-case-"))
@@ -126,16 +117,16 @@ it("never retains an incomplete response and reacquires an expired representatio
     const acquire = vi.fn(() => response("ok", true, 200))
     expect(await cache.read(key, acquire)).toMatchObject({
       kind: "stored",
-      reused: false,
+      decision: "stored",
     })
     expect(await cache.read(key, acquire)).toMatchObject({
       kind: "stored",
-      reused: true,
+      decision: "hit",
     })
     now += 2000
     expect(await cache.read(key, acquire)).toMatchObject({
       kind: "stored",
-      reused: false,
+      decision: "stored",
     })
     expect(acquire).toHaveBeenCalledTimes(2)
   } finally {
