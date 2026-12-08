@@ -51,6 +51,8 @@ async function startPair(share: boolean) {
           arrivals: source.traffic.get(name)?.requests ?? 0,
           attempts: attempts.get(name) ?? 0,
           forwarded: source.traffic.get(name)?.upstreamGets ?? 0,
+          decisions: { ...source.traffic.get(name)?.decisions },
+          failures: source.traffic.get(name)?.failures,
         },
       ]),
     )
