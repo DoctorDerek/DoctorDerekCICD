@@ -230,12 +230,18 @@ jobs:
               .split(/\r?\n/)
               .filter(Boolean)
               .slice(-12);
-            const summary = (shared || summaryLines.length > 0 ? summaryLines : fallbackLines).join('\n');
+            const retried = shared && summaryLines.some(line => /^\s*[1-9]\d* flaky\b/.test(line));
+            const lines = shared || summaryLines.length > 0 ? summaryLines : fallbackLines;
+            const summary = lines.map(line => retried
+              ? line.replace(/^(\s*\d+) passed\b/, '$1 passed on first attempt')
+                  .replace(/^(\s*\d+) flaky\b/, '$1 passed on retry')
+              : line).join('\n');
+            const success = retried
+              ? '✅ **Playwright passed with retries.**'
+              : '✅ **Playwright completed successfully.**';
             const status = !Number.isInteger(exitCode)
               ? '❌ **Playwright did not complete; inspect setup, preparation, and runner logs.**'
-              : exitCode === 0
-                ? '✅ **Playwright completed successfully.**'
-                : '❌ **Playwright failed; inspect the retained report.**';
+              : exitCode === 0 ? success : '❌ **Playwright failed; inspect the retained report.**';
             const preview = process.env.PLAYWRIGHT_PREVIEW_URL;
             const previewLink = preview
               ? `\n\n[Open preview deployment](${shared ? new URL(preview).origin : preview})`
@@ -250,7 +256,7 @@ jobs:
               if (!raw || raw.length > 16000) return unavailable;
               try {
                 const { revision, deployment, overview, details } = JSON.parse(raw);
-                const safe = value => typeof value === 'string' && !/[^a-zA-Z0-9 \n.,:%|×—⚠️-]/u.test(value);
+                const safe = value => typeof value === 'string' && !/[^a-zA-Z0-9 \n.,:%|×—⚠️ℹ-]/u.test(value);
                 if (revision !== context.payload.deployment.sha ||
                     deployment !== new URL(preview).hostname ||
                     !safe(overview) || !overview.trim() || !safe(details)) return unavailable;

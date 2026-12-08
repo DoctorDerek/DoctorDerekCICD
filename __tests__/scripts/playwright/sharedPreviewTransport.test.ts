@@ -186,6 +186,65 @@ it("returns a gateway error when the upstream supplies no status or times out", 
   expect(server.traffic.get("/slow.json")?.failureReasons).toEqual({
     "upstream-timeout": 1,
   })
+  expect(server.upstreamErrorSamples).toMatchObject([
+    {
+      kind: "other-static",
+      method: "GET",
+      code: "upstream-timeout",
+      clientClosed: false,
+    },
+  ])
+})
+
+it("distinguishes a reused socket reset before headers and never retries or leaks the request", async () => {
+  let attempts = 0
+  const origin = await counted((_req, res) => {
+    if (++attempts === 2) res.destroy()
+    else res.end("ok")
+  })
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  release.push(server.close)
+  const target = server.origin + "/private?token=secret"
+  expect(await (await fetch(target)).text()).toBe("ok")
+  const reply = await fetch(target, {
+    headers: { "sec-fetch-dest": "document" },
+  })
+  expect(reply.status).toBe(502)
+  expect(attempts).toBe(2)
+  expect(server.upstreamErrorSamples).toEqual([
+    {
+      kind: "pass-through",
+      method: "GET",
+      destination: "document",
+      code: "ECONNRESET",
+      reusedSocket: true,
+      clientClosed: false,
+      failedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      elapsedMs: expect.any(Number),
+    },
+  ])
+  expect(server.traffic.get("pass-through")?.failureReasons).toEqual({
+    acquisition: 1,
+  })
+  expect(await (await fetch(target)).text()).toBe("ok")
+  expect(attempts).toBe(3)
+})
+
+it("bounds the diagnostic sample without truncating the upstream or failure totals", async () => {
+  const origin = await counted((_req, res) => res.destroy())
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  release.push(server.close)
+  for (let i = 0; i < 65; i++) {
+    const reply = await fetch(server.origin + "/private", { method: "POST" })
+    expect(reply.status).toBe(502)
+  }
+  expect(server.upstreamErrorSamples).toHaveLength(64)
+  expect(server.traffic.get("pass-through")).toMatchObject({
+    requests: 65,
+    upstream: 65,
+    failures: 65,
+    failureReasons: { acquisition: 65 },
+  })
 })
 
 it("terminates a pass-through client stream interrupted after its first bytes", async () => {
@@ -209,6 +268,7 @@ it("terminates a pass-through client stream interrupted after its first bytes", 
   expect(server.traffic.get("pass-through")?.failureReasons).toEqual({
     "upstream-read": 1,
   })
+  expect(server.upstreamErrorSamples).toEqual([])
 })
 
 it("names the explicit opt-out when an otherwise reusable file is fetched twice", async () => {
@@ -275,6 +335,7 @@ it("cancels the upstream upload when its client interrupts the body", async () =
     decisions: { "pass-through": 1 },
     failureReasons: { "client-upload": 1 },
   })
+  expect(server.upstreamErrorSamples).toEqual([])
 })
 
 it("keeps identity errors private and lets the next request recover", async () => {
@@ -347,6 +408,7 @@ it("identifies a request interrupted by closing the runner", async () => {
   expect(server.traffic.get("/file.json")?.failureReasons).toEqual({
     "during-shutdown": 1,
   })
+  expect(server.upstreamErrorSamples).toEqual([])
 })
 
 it("propagates a bind failure before a deployment is made available", async () => {

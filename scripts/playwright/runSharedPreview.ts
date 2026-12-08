@@ -5,7 +5,9 @@ import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
 import { previewIdentityFromEnvironment } from "./previewIdentity"
 import previewTrafficComment from "./previewTrafficComment"
-import previewTrafficSummary from "./previewTrafficSummary"
+import previewTrafficSummary, {
+  previewDeliveryCounts,
+} from "./previewTrafficSummary"
 import servePreviewFiles, {
   isVercelPreview,
   PREVIEW_READ_TIMEOUT_MS,
@@ -130,6 +132,7 @@ export default async function runSharedPreview(args: string[]) {
       broadExit: broad,
       totals,
       files,
+      upstreamErrorSamples: source.upstreamErrorSamples,
     }
     const folder = process.env.PLAYWRIGHT_HTML_OUTPUT_DIR || "playwright-report"
     await mkdir(folder, { recursive: true })
@@ -138,16 +141,18 @@ export default async function runSharedPreview(args: string[]) {
       JSON.stringify(report, null, 2) + "\n",
     )
     const breakdown = previewTrafficSummary(files)
-    if (process.env.GITHUB_STEP_SUMMARY)
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const { errors, closed } = previewDeliveryCounts(files)
       await appendFile(
         process.env.GITHUB_STEP_SUMMARY,
         "\n### Shared Preview file delivery\n\n" +
-          "| Broad suite requests to runner | Upstream attempts | Upstream GETs | Reused responses | Delivery failures |\n" +
-          "| ---: | ---: | ---: | ---: | ---: |\n" +
-          `| ${totals.requests} | ${totals.upstream} | ${totals.upstreamGets} | ${totals.reused} | ${totals.failures} |\n\n` +
+          "| Broad suite requests to runner | Upstream attempts | Upstream GETs | Reused responses | Delivery errors | Early client closures |\n" +
+          "| ---: | ---: | ---: | ---: | ---: | ---: |\n" +
+          `| ${totals.requests} | ${totals.upstream} | ${totals.upstreamGets} | ${totals.reused} | ${errors} | ${closed} |\n\n` +
           breakdown +
           `Direct Preview started at ${started}. The broad suite ran from ${broadStarted} to ${finished}. Compare both windows with the deployed host’s edge events.\n`,
       )
+    }
     if (process.env.GITHUB_OUTPUT && report.revision) {
       const traffic = {
         revision: report.revision,

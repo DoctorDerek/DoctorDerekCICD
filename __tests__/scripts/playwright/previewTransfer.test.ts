@@ -5,7 +5,33 @@ import { join } from "node:path"
 import { PassThrough, Readable, Writable } from "node:stream"
 import { finished } from "node:stream/promises"
 import { expect, it } from "vitest"
-import transferPreviewBytes from "@/scripts/playwright/previewTransfer"
+import transferPreviewBytes, {
+  upstreamErrorSample,
+} from "@/scripts/playwright/previewTransfer"
+
+it("retains only recognized upstream facts when error fields contain arbitrary data", () => {
+  const sample = upstreamErrorSample(
+    { code: "private-error-code", message: "private-path" },
+    {
+      kind: "pass-through",
+      method: "PRIVATE",
+      destination: "private-data",
+      started: performance.now(),
+      reusedSocket: true,
+      clientClosed: true,
+    },
+  )
+  expect(sample).toEqual({
+    kind: "pass-through",
+    method: "other",
+    destination: "other",
+    code: "other",
+    reusedSocket: true,
+    clientClosed: true,
+    failedAt: expect.any(String),
+    elapsedMs: expect.any(Number),
+  })
+})
 
 it("keeps the original failure side when the pipeline tears down both streams", async () => {
   const dir = await mkdtemp(join(tmpdir(), "preview-stream-"))

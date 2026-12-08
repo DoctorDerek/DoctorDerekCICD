@@ -40,6 +40,7 @@ const counts = {
 }
 const source = {
   origin: "http://127.0.0.1:4312",
+  upstreamErrorSamples: [],
   close,
   traffic: new Map([
     [
@@ -156,7 +157,7 @@ it("records the direct and full-suite results and the shared traffic in the requ
   expect(mkdir).toHaveBeenCalledWith("custom-report", { recursive: true })
   expect(appendFile).toHaveBeenCalledWith(
     "summary.md",
-    expect.stringContaining("| 3 | 1 | 1 | 2 | 0 |"),
+    expect.stringContaining("| 3 | 1 | 1 | 2 | 0 | 0 |"),
   )
   expect(appendFile).toHaveBeenCalledWith(
     "summary.md",
@@ -167,6 +168,48 @@ it("records the direct and full-suite results and the shared traffic in the requ
       "fixture=1",
     )
   expect(vi.mocked(spawn).mock.calls[1]?.[1]).toContain("--workers=2")
+})
+
+it("keeps sampled error codes and socket state in the JSON report only", async () => {
+  vi.stubEnv("GITHUB_STEP_SUMMARY", "summary.md")
+  vi.stubEnv("GITHUB_OUTPUT", "step-output")
+  const sample = {
+    kind: "pass-through",
+    method: "GET",
+    destination: "document",
+    failedAt: "2026-12-08T00:00:01.000Z",
+    elapsedMs: 456,
+    code: "ECONNRESET",
+    clientClosed: false,
+    reusedSocket: true,
+  } as const
+  vi.mocked(servePreviewFiles).mockResolvedValueOnce({
+    ...source,
+    upstreamErrorSamples: [sample],
+    traffic: new Map([
+      [
+        "pass-through",
+        {
+          kind: sample.kind,
+          requests: 1,
+          upstream: 1,
+          upstreamGets: 1,
+          failures: 1,
+          reused: 0,
+          decisions: { "pass-through": 1 },
+          failureReasons: { acquisition: 1 },
+        },
+      ],
+    ]),
+  })
+  expect(await runSharedPreview([])).toBe(0)
+  const json = JSON.parse(String(vi.mocked(writeFile).mock.calls[0][1]))
+  expect(json.upstreamErrorSamples).toEqual([sample])
+  expect(appendFile).toHaveBeenCalledTimes(2)
+  for (const [, output] of vi.mocked(appendFile).mock.calls)
+    expect(String(output)).not.toMatch(
+      /ECONNRESET|reusedSocket|failedAt|elapsedMs/,
+    )
 })
 
 it("groups failures by file class without exposing paths or signed queries", async () => {
@@ -199,6 +242,8 @@ it("groups failures by file class without exposing paths or signed queries", asy
   expect(await runSharedPreview([])).toBe(0)
   const summary = String(vi.mocked(appendFile).mock.calls[0][1])
   const json = String(vi.mocked(writeFile).mock.calls[0][1])
+  expect(summary).toContain("| Delivery errors | Early client closures |")
+  expect(summary).toContain("| 5 | 4 | 4 | 0 | 1 | 2 |")
   expect(summary).toContain("| pack | zero-freshness × 4 | client-closed × 2 |")
   expect(summary).toContain(
     "| pass-through | pass-through × 1 | identity × 1 |",
@@ -219,7 +264,9 @@ it("groups failures by file class without exposing paths or signed queries", asy
     ),
   })
   expect(line).toContain("All 4 requests for 2 packs went upstream")
-  expect(line).toContain("3 delivery failures")
+  expect(line).toContain("1 delivery error.")
+  expect(line).toContain("2 client connections closed early.")
+  expect(line).not.toContain("3 delivery failures")
   expect(JSON.parse(json)).toMatchObject({
     totals: { requests: 5, upstream: 4, failures: 3 },
     files: [

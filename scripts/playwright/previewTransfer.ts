@@ -1,5 +1,7 @@
+import type { IncomingHttpHeaders } from "node:http"
 import type { Readable, Writable } from "node:stream"
 import { pipeline } from "node:stream/promises"
+import type { staticFileKind } from "./previewFilePolicy"
 
 type ReadFailure = "upstream-read" | "cache-read"
 type WriteFailure = "cache-write" | "client-write"
@@ -18,6 +20,59 @@ export class PreviewTransferError extends Error {
   constructor(reason: TransferFailure, message: string = reason) {
     super(message)
     this.reason = reason
+  }
+}
+
+const networkCodes = [
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+] as const
+const methods = ["GET", "HEAD", "POST", "OPTIONS"] as const
+const destinations = [
+  "document",
+  "empty",
+  "script",
+  "style",
+  "image",
+  "font",
+  "worker",
+] as const
+
+export function upstreamErrorSample(
+  error: unknown,
+  context: {
+    kind: ReturnType<typeof staticFileKind>
+    method: string | undefined
+    destination: IncomingHttpHeaders["sec-fetch-dest"]
+    reusedSocket: boolean
+    clientClosed: boolean
+    started: number
+  },
+) {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? error.code
+      : undefined
+  return {
+    failedAt: new Date().toISOString(),
+    elapsedMs: Math.round(performance.now() - context.started),
+    kind: context.kind,
+    method: methods.find((value) => value === context.method) ?? "other",
+    destination:
+      destinations.find((value) => value === context.destination) ?? "other",
+    code:
+      error instanceof PreviewTransferError &&
+      error.reason === "upstream-timeout"
+        ? error.reason
+        : (networkCodes.find((value) => value === code) ?? "other"),
+    reusedSocket: context.reusedSocket,
+    clientClosed: context.clientClosed,
   }
 }
 

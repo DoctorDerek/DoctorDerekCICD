@@ -1,5 +1,20 @@
 import type { FileTraffic } from "./servePreviewFiles"
 
+export function previewDeliveryCounts(files: readonly FileTraffic[]) {
+  let closed = 0
+  let errors = 0
+  let acquisition = 0
+  let timeouts = 0
+  for (const { failures, failureReasons } of files) {
+    const early = failureReasons["client-closed"] ?? 0
+    closed += early
+    errors += failures - early
+    acquisition += failureReasons.acquisition ?? 0
+    timeouts += failureReasons["upstream-timeout"] ?? 0
+  }
+  return { closed, errors, acquisition, timeouts }
+}
+
 function describeCounts(
   files: readonly FileTraffic[],
   field: "decisions" | "failureReasons",
@@ -24,11 +39,11 @@ export default function previewTrafficSummary(files: readonly FileTraffic[]) {
     return `| ${kind} | ${decisions} | ${failures} |`
   })
   return [
-    "| File class | Cache decisions | Delivery failures |",
+    "| File class | Cache decisions | Delivery interruptions |",
     "| --- | --- | --- |",
     ...rows.sort(),
     "",
-    "Each request has one decision. A failed delivery also appears in the last column.",
+    "Each request has one decision. The last column counts early closures and errors separately from test results.",
     "",
     "",
   ].join("\n")

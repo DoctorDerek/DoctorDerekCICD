@@ -163,15 +163,23 @@ The broad suite receives an uncredentialed local `PLAYWRIGHT_TEST_BASE_URL`. Its
 
 The existing Playwright comment shows SMARTCDN traffic for this run’s broad suite. Direct smoke traffic is outside these counts. Direct-only workflows keep their usual test summary.
 
+Read the Playwright result first. When a shared run reports flaky tests, the comment distinguishes first-attempt passes from tests that passed on retry. A test that needed two retries counts once. A failed or incomplete run keeps its failure status even when other tests recovered. Only the existing Playwright exit result controls the gate.
+
 - **Runner requests** includes every request the local server received. **Reused** includes requests that joined an acquisition or read a retained file. Divide the second count by the first to get the **Reuse rate**.
 - **Upstream attempts** measures how often the runner tried to reach Preview. Only the provider can confirm billed traffic.
-- A pack notice appears when the same pack was requested more than once and every request went upstream as a GET. A separate notice counts failed deliveries. Multiple deliveries can fail during one acquisition.
+- A pack notice appears when the same pack was requested more than once and every request went upstream as a GET.
+- **Delivery errors** warrant investigation. The warning breaks out acquisition errors and upstream timeouts, grouping other errors by reason in the expandable table. Multiple deliveries can fail during one acquisition.
+- **Early client closures** count only `client-closed`. A browser can leave a page while a response is still in flight. Check for an unexpected cancellation if a test also missed content. The closure alone does not establish the cause.
+
+For example, 30 acquisition errors, four upstream timeouts and 19 early client closures give 34 transport errors and 19 informational closures. The JSON retains all 53 interruptions in `failures`. Test counts come from Playwright. The runner cannot attribute an aggregate delivery count to particular tests.
 
 Expand **Delivery by file class** to see cache decisions and failure reasons. **View this run** opens the matching Actions attempt. An observed empty run has no percentage. Unavailable measurements mean the workflow lacked usable data for the deployment and revision. The report adds no historical comparison or traffic threshold. Playwright still determines the test result.
 
 The HTML report includes `shared-preview-traffic.json` with deployment identity, observation windows and upstream attempts. Each static target is identified by the SHA-256 of its request path and query. Compare the direct smoke and broad-suite windows with provider request counts to include any requests that reached the deployment outside the local source.
 
 The Actions summary shows the same file classes as the comment. The JSON report breaks down the counts by hashed target. Each accepted request contributes one entry to `decisions`. A failed delivery also contributes one entry to `failureReasons`. The two sums equal that row’s `requests` and `failures` respectively. A file can be reused successfully at the cache and still fail on its way to the browser.
+
+For errors before upstream response headers, check `upstreamErrorSamples` in the JSON artifact. It keeps the first 64 such observations per run, excluding shutdown and interrupted client uploads. Each records UTC time, elapsed milliseconds, file class, method, fetch destination, error code, socket reuse and whether the downstream response had already closed. Unrecognized methods, destinations and codes become `other`. No URLs, raw header values, exception messages or credentials are included in the sample. The sample limit leaves the counters intact. Compare times with the Playwright report to investigate a suspect interval. A reset on a reused socket warrants checking connection lifetime before drawing conclusions about the cause.
 
 | Example decision                                     | What happened                                                                                                                                  |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
