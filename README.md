@@ -11,7 +11,7 @@ I built this to keep testing and performance reporting consistent across my port
 
 - TypeScript lint-configuration coverage, ESLint reporting, and strict TypeScript checks.
 - Vitest application coverage with Codecov, plus native Jest coverage where the application has native tests.
-- Playwright browser tests against successful Vercel Preview deployments. Projects using [shared Preview files](USAGE.md#shared-preview-files) also get the current run’s traffic in the existing Playwright PR comment.
+- Playwright browser tests against successful Vercel Preview deployments. For [shared Preview files](USAGE.md#reading-the-playwright-pr-comment), the existing PR comment separates test outcomes, delivery errors and early client closures.
 - Shared Playwright fixtures that renew existing GitHub OIDC identities for protected Previews, without new secrets or account setup.
 - XState v5 state-machine diff visualizations in pull requests.
 - Production mobile Lighthouse measurements: five runs, with the median-Performance report published through GitHub Pages.
