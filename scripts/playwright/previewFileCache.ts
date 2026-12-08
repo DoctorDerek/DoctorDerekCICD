@@ -3,9 +3,9 @@ import { createWriteStream } from "node:fs"
 import { rm } from "node:fs/promises"
 import type { IncomingMessage } from "node:http"
 import { join } from "node:path"
-import { pipeline } from "node:stream/promises"
 import type CachePolicy from "http-cache-semantics"
 import previewFilePolicy, { type ResponseBypass } from "./previewFilePolicy"
+import transferPreviewBytes, { PreviewTransferError } from "./previewTransfer"
 
 type StoredFile = Readonly<{ file: string; policy: CachePolicy }>
 export type Delivery =
@@ -36,8 +36,17 @@ export default function createPreviewFileCache(directory: string) {
       return { kind: "live", response, decision: policy }
     const file = join(directory, randomUUID())
     try {
-      await pipeline(response, createWriteStream(file, { flags: "wx" }))
-      if (!response.complete) throw new Error("Incomplete Preview file")
+      await transferPreviewBytes(
+        response,
+        createWriteStream(file, { flags: "wx" }),
+        "upstream-read",
+        "cache-write",
+      )
+      if (!response.complete)
+        throw new PreviewTransferError(
+          "upstream-incomplete",
+          "Incomplete Preview file",
+        )
     } catch (error) {
       await rm(file, { force: true })
       throw error

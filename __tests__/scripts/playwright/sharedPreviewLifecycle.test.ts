@@ -46,6 +46,7 @@ const source = {
         kind: "pack" as const,
         ...counts,
         decisions: { stored: 1, joined: 1, hit: 1 },
+        failureReasons: {},
       },
     ],
   ]),

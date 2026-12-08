@@ -10,13 +10,13 @@ import {
 import { request as requestHttps } from "node:https"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pipeline } from "node:stream/promises"
 import createPreviewFileCache, { type Delivery } from "./previewFileCache"
 import {
   endToEndHeaders,
   requestBypassReason,
   staticFileKind,
 } from "./previewFilePolicy"
+import transferPreviewBytes, { PreviewTransferError } from "./previewTransfer"
 
 export const PREVIEW_READ_TIMEOUT_MS = 60_000
 
@@ -36,6 +36,13 @@ type CacheDecision =
   | "transfer-encoding"
   | "acquisition-failed"
 
+type FailureReason =
+  | PreviewTransferError["reason"]
+  | "during-shutdown"
+  | "client-upload"
+  | "acquisition"
+  | "response"
+
 export type FileTraffic = {
   kind: ReturnType<typeof staticFileKind>
   requests: number
@@ -44,6 +51,7 @@ export type FileTraffic = {
   reused: number
   failures: number
   decisions: Partial<Record<CacheDecision, number>>
+  failureReasons: Partial<Record<FailureReason, number>>
 }
 
 export default async function servePreviewFiles(options: {
@@ -122,6 +130,7 @@ export default async function servePreviewFiles(options: {
       reused: 0,
       failures: 0,
       decisions: {},
+      failureReasons: {},
     }
     traffic.set(key, counts)
     counts.requests++
@@ -143,8 +152,13 @@ export default async function servePreviewFiles(options: {
     async function fetchFile() {
       const upstreamHeaders = { ...headers }
       if (protectedHost) upstreamHeaders["x-vercel-skip-toolbar"] = "1"
-      if (identity)
-        upstreamHeaders["x-vercel-trusted-oidc-idp-token"] = await identity()
+      if (identity) {
+        try {
+          upstreamHeaders["x-vercel-trusted-oidc-idp-token"] = await identity()
+        } catch {
+          throw new PreviewTransferError("identity")
+        }
+      }
       counts.upstream++
       if (method === "GET") counts.upstreamGets++
       return new Promise<IncomingMessage>((resolve, reject) => {
@@ -157,7 +171,7 @@ export default async function servePreviewFiles(options: {
         )
         upstream.on("error", reject)
         upstream.setTimeout(PREVIEW_READ_TIMEOUT_MS, () =>
-          upstream.destroy(new Error("Timed out reading a Preview file")),
+          upstream.destroy(new PreviewTransferError("upstream-timeout")),
         )
         if (
           request.headers["content-length"] ||
@@ -174,11 +188,13 @@ export default async function servePreviewFiles(options: {
       (request.headers["transfer-encoding"] && "transfer-encoding") ||
       requestBypassReason(fileRequest)
     let decision: CacheDecision = bypass ?? "acquisition-failed"
+    let stage: FailureReason = "acquisition"
     try {
       const delivery = bypass
         ? { kind: "live" as const, decision: bypass, response: await fetchFile() }
         : await cache.read(fileRequest, fetchFile)
       decision = delivery.decision
+      stage = "response"
       let outgoing: IncomingHttpHeaders
       if (delivery.kind === "stored") {
         if (delivery.decision !== "stored") counts.reused++
@@ -214,14 +230,20 @@ export default async function servePreviewFiles(options: {
       const status =
         delivery.kind === "stored" ? 200 : (delivery.response.statusCode ?? 502)
       response.writeHead(status, outgoing)
-      await pipeline(
+      await transferPreviewBytes(
         delivery.kind === "stored"
           ? createReadStream(delivery.entry.file)
           : delivery.response,
         response,
+        delivery.kind === "stored" ? "cache-read" : "upstream-read",
+        "client-write",
       )
     } catch (error) {
+      if (shutdown.signal.aborted) stage = "during-shutdown"
+      else if (request.destroyed && !request.complete) stage = "client-upload"
+      else if (error instanceof PreviewTransferError) stage = error.reason
       counts.failures++
+      counts.failureReasons[stage] = (counts.failureReasons[stage] ?? 0) + 1
       throw error
     } finally {
       counts.decisions[decision] = (counts.decisions[decision] ?? 0) + 1
