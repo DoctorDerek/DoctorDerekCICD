@@ -40,7 +40,14 @@ const source = {
   origin: "http://127.0.0.1:4312",
   close,
   traffic: new Map([
-    ["/art.pack?fixture=1", { kind: "pack" as const, ...counts }],
+    [
+      "/art.pack?fixture=1",
+      {
+        kind: "pack" as const,
+        ...counts,
+        decisions: { stored: 1, joined: 1, hit: 1 },
+      },
+    ],
   ]),
 }
 function children(onRun: (child: ChildProcess, index: number) => void) {
@@ -114,6 +121,7 @@ it("cleans up an interrupted full suite and still writes its traffic report", as
     files: [
       {
         ...counts,
+        decisions: { stored: 1, joined: 1, hit: 1 },
         fileId: createHash("sha256")
           .update("/art.pack?fixture=1")
           .digest("hex"),

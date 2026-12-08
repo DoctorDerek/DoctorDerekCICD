@@ -11,7 +11,7 @@ import { request as requestHttps } from "node:https"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pipeline } from "node:stream/promises"
-import createPreviewFileCache from "./previewFileCache"
+import createPreviewFileCache, { type Delivery } from "./previewFileCache"
 import {
   endToEndHeaders,
   requestBypassReason,
@@ -28,6 +28,14 @@ export function isVercelPreview(deployment: URL) {
     deployment.href === deployment.origin + "/"
   )
 }
+type CacheDecision =
+  | Delivery["decision"]
+  | NonNullable<ReturnType<typeof requestBypassReason>>
+  | "sharing-disabled"
+  | "pass-through"
+  | "transfer-encoding"
+  | "acquisition-failed"
+
 export type FileTraffic = {
   kind: ReturnType<typeof staticFileKind>
   requests: number
@@ -35,6 +43,7 @@ export type FileTraffic = {
   upstreamGets: number
   reused: number
   failures: number
+  decisions: Partial<Record<CacheDecision, number>>
 }
 
 export default async function servePreviewFiles(options: {
@@ -105,13 +114,14 @@ export default async function servePreviewFiles(options: {
     const url = new URL(deployment.origin + target)
     const kind = staticFileKind(url.pathname)
     const key = kind === "pass-through" ? kind : target
-    const counts = traffic.get(key) ?? {
+    const counts: FileTraffic = traffic.get(key) ?? {
       kind,
       requests: 0,
       upstream: 0,
       upstreamGets: 0,
       reused: 0,
       failures: 0,
+      decisions: {},
     }
     traffic.set(key, counts)
     counts.requests++
@@ -158,14 +168,17 @@ export default async function servePreviewFiles(options: {
         } else upstream.end()
       })
     }
+    const bypass =
+      (!share && "sharing-disabled") ||
+      (kind === "pass-through" && "pass-through") ||
+      (request.headers["transfer-encoding"] && "transfer-encoding") ||
+      requestBypassReason(fileRequest)
+    let decision: CacheDecision = bypass ?? "acquisition-failed"
     try {
-      const delivery =
-        share &&
-        kind !== "pass-through" &&
-        !request.headers["transfer-encoding"] &&
-        !requestBypassReason(fileRequest)
-          ? await cache.read(fileRequest, fetchFile)
-          : { kind: "live" as const, response: await fetchFile() }
+      const delivery = bypass
+        ? { kind: "live" as const, decision: bypass, response: await fetchFile() }
+        : await cache.read(fileRequest, fetchFile)
+      decision = delivery.decision
       let outgoing: IncomingHttpHeaders
       if (delivery.kind === "stored") {
         if (delivery.decision !== "stored") counts.reused++
@@ -210,6 +223,8 @@ export default async function servePreviewFiles(options: {
     } catch (error) {
       counts.failures++
       throw error
+    } finally {
+      counts.decisions[decision] = (counts.decisions[decision] ?? 0) + 1
     }
   }
 
