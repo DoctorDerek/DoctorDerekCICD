@@ -159,9 +159,19 @@ To opt in, pin the workflow and the consumer’s `doctorderek-cicd` dependency t
 
 The broad suite receives an uncredentialed local `PLAYWRIGHT_TEST_BASE_URL`. Its `PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL` identifies the Preview whose build-time behavior it is exercising. Browser contexts stay independent. Files with a fresh, explicitly shared response can be reused across workers. Private responses, ranges, revalidation and redirects reach Preview. The browser’s own HTTP cache and service worker continue to run normally.
 
+##### Reading the Playwright PR comment
+
+The existing Playwright comment shows SMARTCDN traffic for this run’s broad suite. Direct smoke traffic is outside these counts. Direct-only workflows keep their usual test summary.
+
+- **Runner requests** includes every request the local server received. **Reused** includes requests that joined an acquisition or read a retained file. Divide the second count by the first to get the **Reuse rate**.
+- **Upstream attempts** measures how often the runner tried to reach Preview. Only the provider can confirm billed traffic.
+- A pack notice appears when the same pack was requested more than once and every request went upstream as a GET. A separate notice counts failed deliveries. Multiple deliveries can fail during one acquisition.
+
+Expand **Delivery by file class** to see cache decisions and failure reasons. **View this run** opens the matching Actions attempt. An observed empty run has no percentage. Unavailable measurements mean the workflow lacked usable data for the deployment and revision. The report adds no historical comparison or traffic threshold. Playwright still determines the test result.
+
 The HTML report includes `shared-preview-traffic.json` with deployment identity, observation windows and upstream attempts. Each static target is identified by the SHA-256 of its request path and query. Compare the direct smoke and broad-suite windows with provider request counts to include any requests that reached the deployment outside the local source.
 
-Read the **File class** table in the Actions summary first. The JSON report breaks down the same counts by hashed target. Each accepted request contributes one entry to `decisions`. A failed delivery also contributes one entry to `failureReasons`. The two sums equal that row’s `requests` and `failures` respectively. A file can be reused successfully at the cache and still fail on its way to the browser.
+The Actions summary shows the same file classes as the comment. The JSON report breaks down the counts by hashed target. Each accepted request contributes one entry to `decisions`. A failed delivery also contributes one entry to `failureReasons`. The two sums equal that row’s `requests` and `failures` respectively. A file can be reused successfully at the cache and still fail on its way to the browser.
 
 | Example decision                                     | What happened                                                                                                                                  |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

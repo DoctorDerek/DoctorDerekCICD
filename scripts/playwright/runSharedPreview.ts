@@ -4,6 +4,7 @@ import { appendFile, mkdir, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
 import { previewIdentityFromEnvironment } from "./previewIdentity"
+import previewTrafficComment from "./previewTrafficComment"
 import previewTrafficSummary from "./previewTrafficSummary"
 import servePreviewFiles, {
   isVercelPreview,
@@ -136,6 +137,7 @@ export default async function runSharedPreview(args: string[]) {
       join(folder, "shared-preview-traffic.json"),
       JSON.stringify(report, null, 2) + "\n",
     )
+    const breakdown = previewTrafficSummary(files)
     if (process.env.GITHUB_STEP_SUMMARY)
       await appendFile(
         process.env.GITHUB_STEP_SUMMARY,
@@ -143,9 +145,25 @@ export default async function runSharedPreview(args: string[]) {
           "| Broad suite requests to runner | Upstream attempts | Upstream GETs | Reused responses | Delivery failures |\n" +
           "| ---: | ---: | ---: | ---: | ---: |\n" +
           `| ${totals.requests} | ${totals.upstream} | ${totals.upstreamGets} | ${totals.reused} | ${totals.failures} |\n\n` +
-          previewTrafficSummary(files) +
+          breakdown +
           `Direct Preview started at ${started}. The broad suite ran from ${broadStarted} to ${finished}. Compare both windows with the deployed host’s edge events.\n`,
       )
+    if (process.env.GITHUB_OUTPUT && report.revision) {
+      const traffic = {
+        revision: report.revision,
+        deployment: report.deployment,
+        overview: previewTrafficComment(totals, files),
+        details: breakdown.trimEnd(),
+      }
+      try {
+        await appendFile(
+          process.env.GITHUB_OUTPUT,
+          `preview_traffic=${JSON.stringify(traffic)}\n`,
+        )
+      } catch {
+        process.emitWarning("Playwright PR traffic summary unavailable")
+      }
+    }
   }
   return direct || broad
 }

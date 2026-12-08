@@ -204,6 +204,8 @@ jobs:
         env:
           PLAYWRIGHT_PREVIEW_URL: ${{ needs.preview-context.outputs.preview-url }}
           PULL_REQUEST_NUMBER: ${{ needs.preview-context.outputs.pull-request-number }}
+          SHARED_PREVIEW: ${{ inputs.shared-preview-smoke-grep != '' }}
+          PREVIEW_TRAFFIC: ${{ steps.playwright.outputs.preview_traffic }}
         with:
           retries: 3
           script: |
@@ -217,34 +219,71 @@ jobs:
             const pullRequestNumber = Number.parseInt(process.env.PULL_REQUEST_NUMBER, 10);
             const header = '### 🎭 Playwright';
             const qualityPosition = '**Quality check 3 of 3**';
+            const shared = process.env.SHARED_PREVIEW === 'true';
             const summaryLines = cleanOutput
               .split(/\r?\n/)
-              .filter(line => /Running \d+ tests?|\d+ (passed|failed|flaky|skipped|interrupted)|Error:|Timed out waiting/.test(line))
+              .filter(line => shared
+                ? /^\s*(?:Running \d+ tests? using \d+ workers?|\d+ (?:passed|failed|flaky|skipped|interrupted)(?: \([\d.hms ]+\))?)\s*$/.test(line)
+                : /Running \d+ tests?|\d+ (passed|failed|flaky|skipped|interrupted)|Error:|Timed out waiting/.test(line))
               .slice(-12);
             const fallbackLines = cleanOutput
               .split(/\r?\n/)
               .filter(Boolean)
               .slice(-12);
-            const summary = (summaryLines.length > 0 ? summaryLines : fallbackLines).join('\n');
+            const summary = (shared || summaryLines.length > 0 ? summaryLines : fallbackLines).join('\n');
             const status = !Number.isInteger(exitCode)
               ? '❌ **Playwright did not complete; inspect setup, preparation, and runner logs.**'
               : exitCode === 0
                 ? '✅ **Playwright completed successfully.**'
                 : '❌ **Playwright failed; inspect the retained report.**';
-            const previewLink = process.env.PLAYWRIGHT_PREVIEW_URL
-              ? `\n\n[Open preview deployment](${process.env.PLAYWRIGHT_PREVIEW_URL})`
+            const preview = process.env.PLAYWRIGHT_PREVIEW_URL;
+            const previewLink = preview
+              ? `\n\n[Open preview deployment](${shared ? new URL(preview).origin : preview})`
               : '';
-            const body = `${header}\n\n${qualityPosition}\n\n${status}${summary ? `\n\n\`\`\`text\n${summary}\n\`\`\`` : ''}${previewLink}`;
-
-            const { data: comments } = await github.rest.issues.listComments({
+            function trafficSection() {
+              if (!shared) return '';
+              const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}/attempts/${process.env.GITHUB_RUN_ATTEMPT}`;
+              const heading = '\n\n#### 📦 SMARTCDN · Broad suite\n\n';
+              const link = `\n\n[View this run](${run})`;
+              const unavailable = heading + 'Runner measurements unavailable.' + link;
+              const raw = process.env.PREVIEW_TRAFFIC;
+              if (!raw || raw.length > 16000) return unavailable;
+              try {
+                const { revision, deployment, overview, details } = JSON.parse(raw);
+                const safe = value => typeof value === 'string' && !/[^a-zA-Z0-9 \n.,:%|×—⚠️-]/u.test(value);
+                if (revision !== context.payload.deployment.sha ||
+                    deployment !== new URL(preview).hostname ||
+                    !safe(overview) || !overview.trim() || !safe(details)) return unavailable;
+                const disclosure = details
+                  ? `\n\n<details>\n<summary>Delivery by file class</summary>\n\n${details}\n\n</details>`
+                  : '';
+                return heading + overview + disclosure + link;
+              } catch {
+                return unavailable;
+              }
+            }
+            const comments = await github.paginate(github.rest.issues.listComments, {
               issue_number: pullRequestNumber,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
+              ...context.repo,
               per_page: 100,
             });
             const botComment = comments.find(
-              comment => comment.user.type === 'Bot' && comment.body?.includes(header),
+              comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(header),
             );
+            let stamp = '';
+            if (shared) {
+              const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
+              const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+              const last = botComment?.body.match(/<!-- shared-preview:(\d+):(\d+) -->$/);
+              if (last && (Number(last[1]) > runNumber ||
+                  (Number(last[1]) === runNumber && Number(last[2]) > attempt))) return;
+              const { data: pr } = await github.rest.pulls.get({
+                ...context.repo, pull_number: pullRequestNumber,
+              });
+              if (pr.state !== 'open' || pr.head.sha !== context.payload.deployment.sha) return;
+              stamp = `\n\n<!-- shared-preview:${runNumber}:${attempt} -->`;
+            }
+            const body = `${header}\n\n${qualityPosition}\n\n${status}${summary ? `\n\n\`\`\`text\n${summary}\n\`\`\`` : ''}${trafficSection()}${previewLink}${stamp}`;
 
             if (botComment) {
               await github.rest.issues.updateComment({

@@ -69,6 +69,8 @@ beforeEach(() => {
   vi.stubEnv("PLAYWRIGHT_VERCEL_TRUSTED_OIDC", "false")
   vi.stubEnv("PLAYWRIGHT_HTML_OUTPUT_DIR", "")
   vi.stubEnv("GITHUB_STEP_SUMMARY", "")
+  vi.stubEnv("GITHUB_OUTPUT", "")
+  vi.stubEnv("PLAYWRIGHT_PREVIEW_REVISION", "fixture-head")
   vi.mocked(servePreviewFiles).mockResolvedValue(source)
   children((child) => child.emit("close", 0))
 })
@@ -169,6 +171,7 @@ it("records the direct and full-suite results and the shared traffic in the requ
 
 it("groups failures by file class without exposing paths or signed queries", async () => {
   vi.stubEnv("GITHUB_STEP_SUMMARY", "summary.md")
+  vi.stubEnv("GITHUB_OUTPUT", "step-output")
   const traffic = new Map<string, FileTraffic>()
   for (const name of ["one", "two"]) {
     traffic.set("/private/" + name + ".pack?signature=fixture-secret", {
@@ -201,6 +204,22 @@ it("groups failures by file class without exposing paths or signed queries", asy
     "| pass-through | pass-through × 1 | identity × 1 |",
   )
   expect(summary + json).not.toMatch(/private|signature|fixture-secret/)
+  const [target, output] = vi.mocked(appendFile).mock.calls[1]
+  expect(target).toBe("step-output")
+  const line = String(output)
+  expect(line).toMatch(/^preview_traffic=.+\n$/)
+  expect(line).not.toMatch(/private|signature|fixture-secret|fileId/)
+  const publication: unknown = JSON.parse(line.slice("preview_traffic=".length))
+  expect(publication).toEqual({
+    revision: "fixture-head",
+    deployment: "fixture.vercel.app",
+    overview: expect.stringContaining("| 5 | 0 | 4 | 0.0% |"),
+    details: expect.stringContaining(
+      "| pack | zero-freshness × 4 | client-closed × 2 |",
+    ),
+  })
+  expect(line).toContain("All 4 requests for 2 packs went upstream")
+  expect(line).toContain("3 delivery failures")
   expect(JSON.parse(json)).toMatchObject({
     totals: { requests: 5, upstream: 4, failures: 3 },
     files: [
@@ -210,6 +229,23 @@ it("groups failures by file class without exposing paths or signed queries", asy
     ],
   })
 })
+
+it.each([0, 1])(
+  "preserves suite exit %i if comment output fails",
+  async (exit) => {
+    vi.stubEnv("GITHUB_OUTPUT", "unwritable")
+    children((child, phase) => child.emit("close", phase === 1 ? exit : 0))
+    vi.mocked(appendFile).mockRejectedValueOnce(new Error("private path"))
+    const warning = vi
+      .spyOn(process, "emitWarning")
+      .mockImplementation(() => {})
+    expect(await runSharedPreview([])).toBe(exit)
+    expect(warning).toHaveBeenCalledWith(
+      "Playwright PR traffic summary unavailable",
+    )
+    expect(writeFile).toHaveBeenCalledOnce()
+  },
+)
 
 it("shares a pending credential renewal across concurrent acquisitions and permits a later retry", async () => {
   vi.stubEnv("PLAYWRIGHT_VERCEL_TRUSTED_OIDC", "true")
