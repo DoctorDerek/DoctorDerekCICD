@@ -80,6 +80,13 @@ it("preserves only end-to-end fields and requires explicit, compatible public ca
       "content-type": "image/webp",
     }),
   ).toBeInstanceOf(CachePolicy)
+  expect(
+    previewFilePolicy(
+      { ...read, headers: { "cache-control": "min-fresh=600" } },
+      200,
+      { ...fresh, ...image },
+    ),
+  ).toBe("requires-revalidation")
 })
 it("never retains an incomplete response and reacquires an expired representation", async () => {
   const dir = await mkdtemp(join(tmpdir(), "preview-cache-case-"))

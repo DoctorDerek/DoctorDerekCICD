@@ -187,7 +187,9 @@ export default async function servePreviewFiles(options: {
       (kind === "pass-through" && "pass-through") ||
       (request.headers["transfer-encoding"] && "transfer-encoding") ||
       requestBypassReason(fileRequest)
-    let decision: CacheDecision = bypass ?? "acquisition-failed"
+    function recordDecision(decision: CacheDecision) {
+      counts.decisions[decision] = (counts.decisions[decision] ?? 0) + 1
+    }
     let stage: FailureReason = "acquisition"
     try {
       const delivery = bypass
@@ -197,8 +199,8 @@ export default async function servePreviewFiles(options: {
             response: await fetchFile(),
           } as const)
         : await cache.read(fileRequest, fetchFile)
-      decision = delivery.decision
       stage = "response"
+      recordDecision(delivery.decision)
       let outgoing: IncomingHttpHeaders
       if (delivery.kind === "stored") {
         if (delivery.decision !== "stored") counts.reused++
@@ -243,14 +245,14 @@ export default async function servePreviewFiles(options: {
         "client-write",
       )
     } catch (error) {
+      if (stage === "acquisition")
+        recordDecision(bypass ?? "acquisition-failed")
       if (shutdown.signal.aborted) stage = "during-shutdown"
       else if (request.destroyed && !request.complete) stage = "client-upload"
       else if (error instanceof PreviewTransferError) stage = error.reason
       counts.failures++
       counts.failureReasons[stage] = (counts.failureReasons[stage] ?? 0) + 1
       throw error
-    } finally {
-      counts.decisions[decision] = (counts.decisions[decision] ?? 0) + 1
     }
   }
 
