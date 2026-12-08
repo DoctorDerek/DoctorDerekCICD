@@ -42,34 +42,56 @@ export function endToEndHeaders(headers: IncomingHttpHeaders) {
   )
 }
 
-export function canReadSharedFile(request: CachePolicy.HttpRequest) {
+export function requestBypassReason(
+  request: CachePolicy.HttpRequest & {
+    share: boolean
+    kind: ReturnType<typeof staticFileKind>
+    transferEncoding: string | undefined
+  },
+) {
+  if (!request.share) return "sharing-disabled"
+  if (request.kind === "pass-through") return "pass-through"
+  if (request.transferEncoding) return "transfer-encoding"
   const headers = request.headers
-  return (
-    request.method === "GET" &&
-    (!headers["content-length"] || headers["content-length"] === "0") &&
-    !Object.keys(headers).some(
-      (key) =>
-        key === "authorization" ||
-        key === "cookie" ||
-        key === "range" ||
-        key.startsWith("if-"),
-    ) &&
-    !/(?:^|,)\s*(?:no-store|no-cache|max-age\s*=\s*"?0"?)\s*(?:,|$)/i.test(
+  if (request.method !== "GET") return "method"
+  if (headers["content-length"] && headers["content-length"] !== "0")
+    return "request-body"
+  const names = Object.keys(headers)
+  if (names.includes("authorization")) return "authorization"
+  if (names.includes("cookie")) return "cookie"
+  if (names.includes("range")) return "range"
+  if (names.some((name) => name.startsWith("if-"))) return "conditional"
+  if (
+    /(?:^|,)\s*(?:no-store|no-cache|max-age\s*=\s*"?0"?)\s*(?:,|$)/i.test(
       String(headers["cache-control"] ?? ""),
-    ) &&
-    !/no-cache/i.test(String(headers.pragma ?? ""))
+    ) ||
+    /no-cache/i.test(String(headers.pragma ?? ""))
   )
+    return "request-cache-control"
 }
 
-export default function reusableFilePolicy(
+export type ResponseBypass =
+  | "response-status"
+  | "set-cookie"
+  | "content-range"
+  | "unsafe-vary"
+  | "no-shared-directive"
+  | "missing-type"
+  | "unsupported-type"
+  | "not-storable"
+  | "zero-freshness"
+  | "expired"
+  | "requires-revalidation"
+
+export default function previewFilePolicy(
   request: CachePolicy.HttpRequest,
   status: number,
   headers: IncomingHttpHeaders,
-) {
+): CachePolicy | ResponseBypass {
+  if (status !== 200) return "response-status"
+  if (headers["set-cookie"]) return "set-cookie"
+  if (headers["content-range"]) return "content-range"
   if (
-    status !== 200 ||
-    headers["set-cookie"] ||
-    headers["content-range"] ||
     String(headers.vary ?? "")
       .toLowerCase()
       .split(",")
@@ -81,24 +103,31 @@ export default function reusableFilePolicy(
           name.startsWith("x-forwarded-") ||
           name === "forwarded"
         )
-      }) ||
+      })
+  )
+    return "unsafe-vary"
+  if (
     !/(?:^|,)\s*(?:public\s*(?:,|$)|s-maxage\s*=)/i.test(
       headers["cache-control"] ?? "",
-    ) ||
-    !/^(?:image\/|font\/|audio\/|video\/|text\/(?:css|javascript)|application\/(?:[\w.+-]*json|(?:x-)?javascript|wasm|octet-stream|font[-/]|vnd\.ms-fontobject))/i.test(
-      headers["content-type"] ?? "",
     )
   )
-    return
+    return "no-shared-directive"
+  if (!headers["content-type"]) return "missing-type"
+  if (
+    !/^(?:image\/|font\/|audio\/|video\/|text\/(?:css|javascript)|application\/(?:[\w.+-]*json|(?:x-)?javascript|wasm|octet-stream|font[-/]|vnd\.ms-fontobject))/i.test(
+      headers["content-type"],
+    )
+  )
+    return "unsupported-type"
   const policy = new CachePolicy(
     request,
     { status, headers },
     { shared: true, cacheHeuristic: 0, immutableMinTimeToLive: 0 },
   )
-  if (
-    policy.storable() &&
-    !policy.stale() &&
-    policy.satisfiesWithoutRevalidation(request)
-  )
-    return policy
+  if (!policy.storable()) return "not-storable"
+  if (policy.stale())
+    return policy.maxAge() === 0 ? "zero-freshness" : "expired"
+  if (!policy.satisfiesWithoutRevalidation(request))
+    return "requires-revalidation"
+  return policy
 }

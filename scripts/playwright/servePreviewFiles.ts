@@ -10,13 +10,13 @@ import {
 import { request as requestHttps } from "node:https"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pipeline } from "node:stream/promises"
-import createPreviewFileCache from "./previewFileCache"
+import createPreviewFileCache, { type Delivery } from "./previewFileCache"
 import {
-  canReadSharedFile,
   endToEndHeaders,
+  requestBypassReason,
   staticFileKind,
 } from "./previewFilePolicy"
+import transferPreviewBytes, { PreviewTransferError } from "./previewTransfer"
 
 export const PREVIEW_READ_TIMEOUT_MS = 60_000
 
@@ -28,6 +28,18 @@ export function isVercelPreview(deployment: URL) {
     deployment.href === deployment.origin + "/"
   )
 }
+type CacheDecision =
+  | Delivery["decision"]
+  | NonNullable<ReturnType<typeof requestBypassReason>>
+  | "acquisition-failed"
+
+type FailureReason =
+  | PreviewTransferError["reason"]
+  | "during-shutdown"
+  | "client-upload"
+  | "acquisition"
+  | "response"
+
 export type FileTraffic = {
   kind: ReturnType<typeof staticFileKind>
   requests: number
@@ -35,6 +47,8 @@ export type FileTraffic = {
   upstreamGets: number
   reused: number
   failures: number
+  decisions: Partial<Record<CacheDecision, number>>
+  failureReasons: Partial<Record<FailureReason, number>>
 }
 
 export default async function servePreviewFiles(options: {
@@ -71,6 +85,7 @@ export default async function servePreviewFiles(options: {
       .finally(() => active.delete(done))
     active.add(done)
   })
+  let local: URL
   try {
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject)
@@ -79,14 +94,15 @@ export default async function servePreviewFiles(options: {
         resolve()
       })
     })
+    const address = server.address()
+    if (!address || typeof address === "string")
+      throw new Error("Missing Preview listener address")
+    local = new URL("http://127.0.0.1:" + address.port)
   } catch (error) {
+    server.close()
     await rm(directory, { recursive: true, force: true })
     throw error
   }
-  const address = server.address()
-  if (!address || typeof address === "string")
-    throw new Error("Missing Preview listener address")
-  const local = new URL("http://127.0.0.1:" + address.port)
 
   async function serve(request: IncomingMessage, response: ServerResponse) {
     const { method, url: target } = request
@@ -105,13 +121,15 @@ export default async function servePreviewFiles(options: {
     const url = new URL(deployment.origin + target)
     const kind = staticFileKind(url.pathname)
     const key = kind === "pass-through" ? kind : target
-    const counts = traffic.get(key) ?? {
+    const counts: FileTraffic = traffic.get(key) ?? {
       kind,
       requests: 0,
       upstream: 0,
       upstreamGets: 0,
       reused: 0,
       failures: 0,
+      decisions: {},
+      failureReasons: {},
     }
     traffic.set(key, counts)
     counts.requests++
@@ -133,8 +151,13 @@ export default async function servePreviewFiles(options: {
     async function fetchFile() {
       const upstreamHeaders = { ...headers }
       if (protectedHost) upstreamHeaders["x-vercel-skip-toolbar"] = "1"
-      if (identity)
-        upstreamHeaders["x-vercel-trusted-oidc-idp-token"] = await identity()
+      if (identity) {
+        try {
+          upstreamHeaders["x-vercel-trusted-oidc-idp-token"] = await identity()
+        } catch {
+          throw new PreviewTransferError("identity")
+        }
+      }
       counts.upstream++
       if (method === "GET") counts.upstreamGets++
       return new Promise<IncomingMessage>((resolve, reject) => {
@@ -147,7 +170,7 @@ export default async function servePreviewFiles(options: {
         )
         upstream.on("error", reject)
         upstream.setTimeout(PREVIEW_READ_TIMEOUT_MS, () =>
-          upstream.destroy(new Error("Timed out reading a Preview file")),
+          upstream.destroy(new PreviewTransferError("upstream-timeout")),
         )
         if (
           request.headers["content-length"] ||
@@ -158,17 +181,29 @@ export default async function servePreviewFiles(options: {
         } else upstream.end()
       })
     }
+    const bypass = requestBypassReason({
+      ...fileRequest,
+      share,
+      kind,
+      transferEncoding: request.headers["transfer-encoding"],
+    })
+    function recordDecision(decision: CacheDecision) {
+      counts.decisions[decision] = (counts.decisions[decision] ?? 0) + 1
+    }
+    let stage: FailureReason = "acquisition"
     try {
-      const delivery =
-        share &&
-        kind !== "pass-through" &&
-        !request.headers["transfer-encoding"] &&
-        canReadSharedFile(fileRequest)
-          ? await cache.read(fileRequest, fetchFile)
-          : { kind: "live" as const, response: await fetchFile() }
+      const delivery = bypass
+        ? ({
+            kind: "live",
+            decision: bypass,
+            response: await fetchFile(),
+          } as const)
+        : await cache.read(fileRequest, fetchFile)
+      stage = "response"
+      recordDecision(delivery.decision)
       let outgoing: IncomingHttpHeaders
       if (delivery.kind === "stored") {
-        if (delivery.reused) counts.reused++
+        if (delivery.decision !== "stored") counts.reused++
         outgoing = delivery.entry.policy.responseHeaders()
       } else {
         outgoing = endToEndHeaders(delivery.response.headers)
@@ -201,14 +236,22 @@ export default async function servePreviewFiles(options: {
       const status =
         delivery.kind === "stored" ? 200 : (delivery.response.statusCode ?? 502)
       response.writeHead(status, outgoing)
-      await pipeline(
+      await transferPreviewBytes(
         delivery.kind === "stored"
           ? createReadStream(delivery.entry.file)
           : delivery.response,
         response,
+        delivery.kind === "stored" ? "cache-read" : "upstream-read",
+        "client-write",
       )
     } catch (error) {
+      if (stage === "acquisition")
+        recordDecision(bypass ?? "acquisition-failed")
+      if (shutdown.signal.aborted) stage = "during-shutdown"
+      else if (request.destroyed && !request.complete) stage = "client-upload"
+      else if (error instanceof PreviewTransferError) stage = error.reason
       counts.failures++
+      counts.failureReasons[stage] = (counts.failureReasons[stage] ?? 0) + 1
       throw error
     }
   }

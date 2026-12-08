@@ -4,6 +4,7 @@ import { appendFile, mkdir, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { join, resolve } from "node:path"
 import { previewIdentityFromEnvironment } from "./previewIdentity"
+import previewTrafficSummary from "./previewTrafficSummary"
 import servePreviewFiles, {
   isVercelPreview,
   PREVIEW_READ_TIMEOUT_MS,
@@ -142,6 +143,7 @@ export default async function runSharedPreview(args: string[]) {
           "| Broad suite requests to runner | Upstream attempts | Upstream GETs | Reused responses | Delivery failures |\n" +
           "| ---: | ---: | ---: | ---: | ---: |\n" +
           `| ${totals.requests} | ${totals.upstream} | ${totals.upstreamGets} | ${totals.reused} | ${totals.failures} |\n\n` +
+          previewTrafficSummary(files) +
           `Direct Preview started at ${started}. The broad suite ran from ${broadStarted} to ${finished}. Compare both windows with the deployed host’s edge events.\n`,
       )
   }

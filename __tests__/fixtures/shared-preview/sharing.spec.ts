@@ -131,7 +131,16 @@ for (const name of ["first", "second"]) {
         Object.fromEntries(
           Array.from(files.keys(), (path) => [
             path,
-            { arrivals, attempts: upstream, forwarded: upstream },
+            {
+              arrivals,
+              attempts: upstream,
+              forwarded: upstream,
+              failures: 0,
+              decisions:
+                mode === "shared"
+                  ? { stored: 1, joined: 1, ...(arrivals === 3 && { hit: 1 }) }
+                  : { "sharing-disabled": 2 },
+            },
           ]),
         )
       await expect

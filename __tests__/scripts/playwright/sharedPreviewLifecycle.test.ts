@@ -3,7 +3,9 @@ import { createHash } from "node:crypto"
 import { appendFile, mkdir, writeFile } from "node:fs/promises"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { previewIdentityFromEnvironment } from "@/scripts/playwright/previewIdentity"
-import servePreviewFiles from "@/scripts/playwright/servePreviewFiles"
+import servePreviewFiles, {
+  type FileTraffic,
+} from "@/scripts/playwright/servePreviewFiles"
 
 vi.mock("node:child_process", async (original) => ({
   ...(await original<typeof import("node:child_process")>()),
@@ -40,7 +42,15 @@ const source = {
   origin: "http://127.0.0.1:4312",
   close,
   traffic: new Map([
-    ["/art.pack?fixture=1", { kind: "pack" as const, ...counts }],
+    [
+      "/art.pack?fixture=1",
+      {
+        kind: "pack" as const,
+        ...counts,
+        decisions: { stored: 1, joined: 1, hit: 1 },
+        failureReasons: {},
+      },
+    ],
   ]),
 }
 function children(onRun: (child: ChildProcess, index: number) => void) {
@@ -114,6 +124,7 @@ it("cleans up an interrupted full suite and still writes its traffic report", as
     files: [
       {
         ...counts,
+        decisions: { stored: 1, joined: 1, hit: 1 },
         fileId: createHash("sha256")
           .update("/art.pack?fixture=1")
           .digest("hex"),
@@ -145,7 +156,59 @@ it("records the direct and full-suite results and the shared traffic in the requ
     "summary.md",
     expect.stringContaining("| 3 | 1 | 1 | 2 | 0 |"),
   )
+  expect(appendFile).toHaveBeenCalledWith(
+    "summary.md",
+    expect.stringContaining("| pack | hit × 1, joined × 1, stored × 1 | — |"),
+  )
+  for (const output of [writeFile, appendFile])
+    expect(String(vi.mocked(output).mock.calls[0][1])).not.toContain(
+      "fixture=1",
+    )
   expect(vi.mocked(spawn).mock.calls[1]?.[1]).toContain("--workers=2")
+})
+
+it("groups failures by file class without exposing paths or signed queries", async () => {
+  vi.stubEnv("GITHUB_STEP_SUMMARY", "summary.md")
+  const traffic = new Map<string, FileTraffic>()
+  for (const name of ["one", "two"]) {
+    traffic.set("/private/" + name + ".pack?signature=fixture-secret", {
+      kind: "pack",
+      requests: 2,
+      upstream: 2,
+      upstreamGets: 2,
+      reused: 0,
+      failures: 1,
+      decisions: { "zero-freshness": 2 },
+      failureReasons: { "client-closed": 1 },
+    })
+  }
+  traffic.set("/private/session", {
+    kind: "pass-through",
+    requests: 1,
+    upstream: 0,
+    upstreamGets: 0,
+    reused: 0,
+    failures: 1,
+    decisions: { "pass-through": 1 },
+    failureReasons: { identity: 1 },
+  })
+  vi.mocked(servePreviewFiles).mockResolvedValueOnce({ ...source, traffic })
+  expect(await runSharedPreview([])).toBe(0)
+  const summary = String(vi.mocked(appendFile).mock.calls[0][1])
+  const json = String(vi.mocked(writeFile).mock.calls[0][1])
+  expect(summary).toContain("| pack | zero-freshness × 4 | client-closed × 2 |")
+  expect(summary).toContain(
+    "| pass-through | pass-through × 1 | identity × 1 |",
+  )
+  expect(summary + json).not.toMatch(/private|signature|fixture-secret/)
+  expect(JSON.parse(json)).toMatchObject({
+    totals: { requests: 5, upstream: 4, failures: 3 },
+    files: [
+      { failureReasons: { "client-closed": 1 } },
+      { failureReasons: { "client-closed": 1 } },
+      { failureReasons: { identity: 1 } },
+    ],
+  })
 })
 
 it("shares a pending credential renewal across concurrent acquisitions and permits a later retry", async () => {

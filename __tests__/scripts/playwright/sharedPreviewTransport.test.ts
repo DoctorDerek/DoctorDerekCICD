@@ -8,6 +8,7 @@ import {
   type RequestOptions,
 } from "node:http"
 import { once } from "node:events"
+import { text } from "node:stream/consumers"
 import { afterEach, expect, it, vi } from "vitest"
 import { listen, stop } from "@/__tests__/fixtures/shared-preview/loopback"
 import servePreviewFiles from "@/scripts/playwright/servePreviewFiles"
@@ -182,6 +183,9 @@ it("returns a gateway error when the upstream supplies no status or times out", 
   })
   expect((await fetch(server.origin + "/slow.json")).status).toBe(502)
   expect(server.traffic.get("/slow.json")?.failures).toBe(1)
+  expect(server.traffic.get("/slow.json")?.failureReasons).toEqual({
+    "upstream-timeout": 1,
+  })
 })
 
 it("terminates a pass-through client stream interrupted after its first bytes", async () => {
@@ -202,6 +206,53 @@ it("terminates a pass-through client stream interrupted after its first bytes", 
   received.resolve()
   await expect(reader.read()).rejects.toThrow()
   await expect.poll(() => server.traffic.get("pass-through")?.failures).toBe(1)
+  expect(server.traffic.get("pass-through")?.failureReasons).toEqual({
+    "upstream-read": 1,
+  })
+})
+
+it("names the explicit opt-out when an otherwise reusable file is fetched twice", async () => {
+  let reads = 0
+  const origin = await counted((_req, res) => {
+    res
+      .writeHead(200, {
+        "content-type": "application/json",
+        "cache-control": "public,max-age=60",
+      })
+      .end(String(++reads))
+  })
+  const server = await servePreviewFiles({ deployment: origin, share: false })
+  release.push(server.close)
+  for (const value of [1, 2]) {
+    const response = await fetch(server.origin + "/catalog.json")
+    expect(await response.json()).toBe(value)
+  }
+  expect(server.traffic.get("/catalog.json")).toMatchObject({
+    requests: 2,
+    upstreamGets: 2,
+    reused: 0,
+    decisions: { "sharing-disabled": 2 },
+  })
+})
+
+it("forwards a chunked upload on a static target and records the transfer bypass first", async () => {
+  const origin = await counted((req, res) => req.pipe(res))
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  release.push(server.close)
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    const upload = httpRequest(
+      server.origin + "/catalog.json",
+      { method: "POST" },
+      resolve,
+    )
+    upload.on("error", reject)
+    upload.write("first")
+    upload.end("last")
+  })
+  expect(await text(response)).toBe("firstlast")
+  expect(server.traffic.get("/catalog.json")?.decisions).toEqual({
+    "transfer-encoding": 1,
+  })
 })
 
 it("cancels the upstream upload when its client interrupts the body", async () => {
@@ -220,6 +271,82 @@ it("cancels the upstream upload when its client interrupts the body", async () =
   write.destroy()
   await Promise.all([closed, aborted.promise])
   await expect.poll(() => server.traffic.get("pass-through")?.failures).toBe(1)
+  expect(server.traffic.get("pass-through")).toMatchObject({
+    decisions: { "pass-through": 1 },
+    failureReasons: { "client-upload": 1 },
+  })
+})
+
+it("keeps identity errors private and lets the next request recover", async () => {
+  const secret = "private-fixture-marker"
+  const local = await counted((_req, response) =>
+    response
+      .writeHead(200, {
+        "content-type": "application/octet-stream",
+        "cache-control": "public,max-age=60",
+      })
+      .end("complete"),
+  )
+  transport.upstream = local.origin
+  const server = await servePreviewFiles({
+    deployment: new URL("https://fixture.vercel.app/"),
+    share: true,
+    identity: vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error(secret))
+      .mockResolvedValue(secret),
+  })
+  release.push(server.close)
+  const url = server.origin + "/art.pack"
+  const first = await fetch(url)
+  expect(first.status).toBe(502)
+  expect(await first.text()).toBe("")
+  expect(await (await fetch(url)).text()).toBe("complete")
+  expect(await (await fetch(url)).text()).toBe("complete")
+  const counts = server.traffic.get("/art.pack")
+  expect(counts).toEqual({
+    kind: "pack",
+    requests: 3,
+    upstream: 1,
+    upstreamGets: 1,
+    reused: 1,
+    failures: 1,
+    decisions: { "acquisition-failed": 1, stored: 1, hit: 1 },
+    failureReasons: { identity: 1 },
+  })
+  expect(JSON.stringify(counts)).not.toContain(secret)
+})
+
+it("attributes a browser that closes a live response before its end", async () => {
+  const origin = await counted((_req, response) => {
+    response.writeHead(200, { "content-type": "text/plain" })
+    response.write("initial")
+  })
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  release.push(server.close)
+  const reply = await fetch(server.origin + "/document")
+  const reader = reply.body!.getReader()
+  expect((await reader.read()).done).toBe(false)
+  await reader.cancel()
+  await expect
+    .poll(() => server.traffic.get("pass-through")?.failureReasons)
+    .toEqual({ "client-closed": 1 })
+})
+
+it("identifies a request interrupted by closing the runner", async () => {
+  const started = Promise.withResolvers<void>()
+  const origin = await counted(() => started.resolve())
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  const pending = fetch(server.origin + "/file.json").catch(() => undefined)
+  try {
+    await started.promise
+  } finally {
+    await server.close()
+  }
+  await pending
+  expect(server.traffic.get("/file.json")?.failureReasons).toEqual({
+    "during-shutdown": 1,
+  })
 })
 
 it("propagates a bind failure before a deployment is made available", async () => {
@@ -232,6 +359,26 @@ it("propagates a bind failure before a deployment is made available", async () =
       share: true,
     }),
   ).rejects.toThrow("test listener unavailable")
+})
+
+it("closes the listener if startup cannot determine a usable address", async () => {
+  const closed = vi.fn()
+  vi.spyOn(Server.prototype, "address").mockImplementationOnce(function (
+    this: Server,
+  ) {
+    this.once("close", closed)
+    release.push(async () => {
+      if (this.listening) await stop(this)
+    })
+    return null
+  })
+  await expect(
+    servePreviewFiles({
+      deployment: new URL("http://127.0.0.1:1234/"),
+      share: true,
+    }),
+  ).rejects.toThrow("Missing Preview listener address")
+  await expect.poll(() => closed.mock.calls.length).toBe(1)
 })
 
 it("rejects an incomplete incoming request before opening an upstream connection", async () => {

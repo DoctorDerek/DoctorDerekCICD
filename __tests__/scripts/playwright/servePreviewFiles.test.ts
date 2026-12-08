@@ -60,20 +60,79 @@ it("isolates deployment, query and negotiated bytes, including simultaneous firs
   expect([...count.values()]).toEqual([1, 1, 1, 1])
   expect(await get(first.origin, "w=80", "en")).toBe("one /data.json?w=80 en")
   expect(first.traffic.get("/data.json?w=80")?.upstreamGets).toBe(2)
+  expect(first.traffic.get("/data.json?w=80")?.decisions.stored).toBe(2)
+  expect(first.traffic.get("/data.json?w=80")?.reused).toBe(2)
+})
+
+it("counts the actual policy decision for a pack and a concurrent unshared follow-up", async () => {
+  const path = "/characters.pack"
+  const release = Promise.withResolvers<void>()
+  let calls = 0
+  const relay = await fixture((_req, response) => {
+    calls++
+    void release.promise.then(() =>
+      response
+        .writeHead(200, {
+          "content-type": "application/octet-stream",
+          "cache-control": "public, max-age=0, must-revalidate",
+        })
+        .end("pack"),
+    )
+  })
+  const get = async () => (await fetch(relay.origin + path)).text()
+  const pending = Promise.all([get(), get()])
+  try {
+    await expect
+      .poll(() => [relay.traffic.get(path)?.requests, calls])
+      .toEqual([2, 1])
+  } finally {
+    release.resolve()
+  }
+  expect(await pending).toEqual(["pack", "pack"])
+  expect(await get()).toBe("pack")
+  expect(calls).toBe(3)
+  expect(relay.traffic.get(path)).toMatchObject({
+    requests: 3,
+    upstreamGets: 3,
+    reused: 0,
+    failures: 0,
+    decisions: { "zero-freshness": 2, "unshared-after-wait": 1 },
+    failureReasons: {},
+  })
 })
 
 it.each([
-  ["private", { "cache-control": "private, max-age=300" }],
-  ["no-store", { "cache-control": "public, no-store, max-age=300" }],
-  ["revalidation", { "cache-control": "public, max-age=0, must-revalidate" }],
-  ["expired at upstream", { age: "400" }],
-  ["set-cookie", { "set-cookie": "fixture=private" }],
-  ["Vary star", { vary: "*" }],
-  ["transport identity", { vary: "x-vercel-trusted-oidc-idp-token" }],
-  ["HTML at an asset path", { "content-type": "text/html" }],
+  [
+    "private",
+    { "cache-control": "private, max-age=300" },
+    "no-shared-directive",
+  ],
+  [
+    "no-store",
+    { "cache-control": "public, no-store, max-age=300" },
+    "not-storable",
+  ],
+  [
+    "revalidation",
+    { "cache-control": "public, max-age=0, must-revalidate" },
+    "zero-freshness",
+  ],
+  ["expired at upstream", { age: "400" }, "expired"],
+  ["set-cookie", { "set-cookie": "fixture=private" }, "set-cookie"],
+  ["Vary star", { vary: "*" }, "unsafe-vary"],
+  [
+    "transport identity",
+    { vary: "x-vercel-trusted-oidc-idp-token" },
+    "unsafe-vary",
+  ],
+  [
+    "HTML at an asset path",
+    { "content-type": "text/html" },
+    "unsupported-type",
+  ],
 ] as const)(
   "fetches each %s response separately even on concurrent demand",
-  async (_reason, headers) => {
+  async (_reason, headers, decision) => {
     let count = 0
     const relay = await fixture((_req, res) =>
       res.writeHead(200, { ...publicJson, ...headers }).end(String(++count)),
@@ -84,6 +143,11 @@ it.each([
       ),
     )
     expect(responses.sort()).toEqual(["1", "2", "3"])
+    const counts = relay.traffic.get("/item.json")
+    const assessed = counts?.decisions[decision] ?? 0
+    expect(assessed).toBeGreaterThan(0)
+    expect(assessed + (counts?.decisions["unshared-after-wait"] ?? 0)).toBe(3)
+    expect(counts?.failures).toBe(0)
   },
 )
 
@@ -136,6 +200,41 @@ it("passes through cookies, authorization, range, conditions, HEAD, writes and r
   ).toBe("8")
   expect(await (await fetch(path)).text()).toBe("9")
   expect(count).toBe(9)
+  expect(relay.traffic.get("/data.json")?.decisions).toEqual({
+    stored: 2,
+    cookie: 1,
+    authorization: 1,
+    range: 1,
+    conditional: 1,
+    method: 2,
+    "request-cache-control": 1,
+  })
+})
+
+it("distinguishes a reset before headers from an unusable redirect after acquisition", async () => {
+  const relay = await fixture((req, res) => {
+    if (req.url === "/reset.pack") res.destroy()
+    else res.writeHead(302, { location: "http://[" }).end()
+  })
+  for (const path of ["/reset.pack", "/redirect.pack"]) {
+    const reply = await fetch(relay.origin + path)
+    expect(reply.status).toBe(502)
+    expect(await reply.text()).toBe("")
+  }
+  expect(relay.traffic.get("/reset.pack")).toMatchObject({
+    requests: 1,
+    upstreamGets: 1,
+    failures: 1,
+    decisions: { "acquisition-failed": 1 },
+    failureReasons: { acquisition: 1 },
+  })
+  expect(relay.traffic.get("/redirect.pack")).toMatchObject({
+    requests: 1,
+    upstreamGets: 1,
+    failures: 1,
+    decisions: { "response-status": 1 },
+    failureReasons: { response: 1 },
+  })
 })
 
 it("discards an interrupted file for every waiter and can recover with one successful GET", async () => {
@@ -163,6 +262,14 @@ it("discards an interrupted file for every waiter and can recover with one succe
     "complete",
   ])
   expect(count).toBe(2)
+  expect(relay.traffic.get("/data.json")).toMatchObject({
+    requests: 4,
+    upstreamGets: 2,
+    reused: 1,
+    failures: 2,
+    decisions: { "acquisition-failed": 2, stored: 1 },
+    failureReasons: { "upstream-read": 2 },
+  })
 })
 
 it("preserves encoded bytes and redirects without populating the static cache with a redirect", async () => {
@@ -198,6 +305,9 @@ it("preserves encoded bytes and redirects without populating the static cache wi
     expect(await body.text()).toBe("decoded fixture")
   }
   expect(redirects).toBe(2)
+  expect(relay.traffic.get("/redirect.json")?.decisions).toEqual({
+    "response-status": 2,
+  })
   expect(relay.traffic.get("/body.json")?.upstreamGets).toBe(1)
 })
 
