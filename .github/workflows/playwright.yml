@@ -262,17 +262,28 @@ jobs:
                 return unavailable;
               }
             }
-            const body = `${header}\n\n${qualityPosition}\n\n${status}${summary ? `\n\n\`\`\`text\n${summary}\n\`\`\`` : ''}${trafficSection()}${previewLink}`;
-
-            const { data: comments } = await github.rest.issues.listComments({
+            const comments = await github.paginate(github.rest.issues.listComments, {
               issue_number: pullRequestNumber,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
+              ...context.repo,
               per_page: 100,
             });
             const botComment = comments.find(
-              comment => comment.user.type === 'Bot' && comment.body?.includes(header),
+              comment => comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(header),
             );
+            let stamp = '';
+            if (shared) {
+              const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
+              const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+              const last = botComment?.body.match(/<!-- shared-preview:(\d+):(\d+) -->$/);
+              if (last && (Number(last[1]) > runNumber ||
+                  (Number(last[1]) === runNumber && Number(last[2]) > attempt))) return;
+              const { data: pr } = await github.rest.pulls.get({
+                ...context.repo, pull_number: pullRequestNumber,
+              });
+              if (pr.state !== 'open' || pr.head.sha !== context.payload.deployment.sha) return;
+              stamp = `\n\n<!-- shared-preview:${runNumber}:${attempt} -->`;
+            }
+            const body = `${header}\n\n${qualityPosition}\n\n${status}${summary ? `\n\n\`\`\`text\n${summary}\n\`\`\`` : ''}${trafficSection()}${previewLink}${stamp}`;
 
             if (botComment) {
               await github.rest.issues.updateComment({
