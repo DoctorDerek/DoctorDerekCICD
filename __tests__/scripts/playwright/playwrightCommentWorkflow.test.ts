@@ -106,7 +106,9 @@ it("uses the workflow's shared-run output for a single expandable Playwright com
   expect(body).toContain("2 passed (1.2s)")
   expect(body).toContain("| 2 | 0 | 2 | 0.0% |")
   expect(body).toContain("All 2 requests for one pack went upstream.")
-  expect(body).toContain("1 delivery failure recorded.")
+  expect(body).toContain("ℹ️ 1 client connection closed early.")
+  expect(body).not.toContain("delivery failure")
+  expect(body).toContain("Delivery interruptions")
   expect(body).toContain("<details>\n<summary>Delivery by file class</summary>")
   expect(body).toContain("| pack | zero-freshness × 2 | client-closed × 1 |")
   expect(body).toContain(
@@ -115,6 +117,43 @@ it("uses the workflow's shared-run output for a single expandable Playwright com
   expect(body).toContain("https://fixture.vercel.app)")
   expect(body).toContain("completed successfully")
 })
+
+it("distinguishes retry passes from first-attempt passes in a shared run", async () => {
+  const { updateComment } = await post({
+    previous: header,
+    output: [
+      "Running 6 tests using 2 workers",
+      "  6 passed (11.6s)",
+      "Running 918 tests using 2 workers",
+      "  24 flaky",
+      "  894 passed (46.9m)",
+    ].join("\n"),
+  })
+  const [{ body }] = updateComment.mock.calls[0]
+  expect(body).toContain("Playwright passed with retries.")
+  expect(body).toContain("6 passed on first attempt (11.6s)")
+  expect(body).toContain("24 passed on retry")
+  expect(body).toContain("894 passed on first attempt (46.9m)")
+  expect(body).not.toMatch(/completed successfully|flaky/)
+})
+
+it.each([
+  ["1", "Playwright failed"],
+  ["", "Playwright did not complete"],
+])(
+  "keeps the exit result authoritative when some tests recover %#",
+  async (exit, status) => {
+    const { createComment } = await post({
+      exit,
+      output: "1 failed\n1 flaky\n3 passed",
+    })
+    const [{ body }] = createComment.mock.calls[0]
+    expect(body).toContain(status)
+    expect(body).toContain("1 failed")
+    expect(body).toContain("1 passed on retry")
+    expect(body).not.toContain("Playwright passed")
+  },
+)
 
 it("updates the existing result and keeps private failure text out of the shared comment", async () => {
   const { createComment, updateComment } = await post({
@@ -190,10 +229,14 @@ it("replaces an earlier attempt of the same run", async () => {
 })
 
 it("preserves the direct-only comment and ignores stray sharing output", async () => {
-  const { createComment, get } = await post({ shared: false })
+  const { createComment, get } = await post({
+    shared: false,
+    output: "1 flaky\n2 passed (1.2s)",
+  })
   expect(get).not.toHaveBeenCalled()
   const [{ body }] = createComment.mock.calls[0]
   expect(body).toContain("Quality check 3 of 3")
+  expect(body).toContain("1 flaky")
   expect(body).toContain("2 passed (1.2s)")
   expect(body).toContain(
     "[Open preview deployment](https://fixture.vercel.app/)",

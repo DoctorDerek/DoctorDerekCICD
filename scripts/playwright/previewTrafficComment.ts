@@ -1,12 +1,10 @@
 import type { FileTraffic } from "./servePreviewFiles"
+import { previewDeliveryCounts } from "./previewTrafficSummary"
 
-type TrafficTotals = Pick<
-  FileTraffic,
-  "requests" | "reused" | "upstream" | "failures"
->
+type TrafficTotals = Pick<FileTraffic, "requests" | "reused" | "upstream">
 
 export default function previewTrafficComment(
-  { requests, reused, upstream, failures }: TrafficTotals,
+  { requests, reused, upstream }: TrafficTotals,
   files: readonly FileTraffic[],
 ) {
   if (!requests) return "No broad-suite requests recorded."
@@ -32,10 +30,30 @@ export default function previewTrafficComment(
       `⚠️ All ${count(gets)} requests for ${targets} went upstream.`,
     )
   }
-  if (failures)
+  const { closed, errors, acquisition, timeouts } = previewDeliveryCounts(files)
+  if (errors) {
+    const other = errors - acquisition - timeouts
+    const breakdown = [
+      acquisition &&
+        `${count(acquisition)} acquisition error${acquisition === 1 ? "" : "s"}`,
+      timeouts &&
+        `${count(timeouts)} upstream timeout${timeouts === 1 ? "" : "s"}`,
+      other && `${count(other)} other`,
+    ].filter(Boolean)
+    const label = other ? "delivery" : "transport"
+    const total = `${count(errors)} ${label} error${errors === 1 ? "" : "s"}`
+    const message =
+      breakdown.length > 1
+        ? total + " — " + breakdown.join(", ")
+        : other
+          ? total
+          : breakdown[0]
+    rows.push("", `⚠️ ${message}.`)
+  }
+  if (closed)
     rows.push(
       "",
-      `⚠️ ${count(failures)} delivery failure${failures === 1 ? "" : "s"} recorded.`,
+      `ℹ️ ${count(closed)} client connection${closed === 1 ? "" : "s"} closed early.`,
     )
   return rows.join("\n")
 }
