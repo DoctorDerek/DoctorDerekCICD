@@ -55,14 +55,20 @@ it("preserves only end-to-end fields and requires explicit, compatible public ca
     url: "https://unit.example/art.webp",
     headers: {},
   }
+  const imageRead = {
+    ...read,
+    share: true,
+    kind: staticFileKind("/art.webp"),
+    transferEncoding: undefined,
+  } as const
   expect(
-    requestBypassReason({ ...read, headers: { "content-length": "0" } }),
+    requestBypassReason({ ...imageRead, headers: { "content-length": "0" } }),
   ).toBeUndefined()
   expect(
-    requestBypassReason({ ...read, headers: { "content-length": "8" } }),
+    requestBypassReason({ ...imageRead, headers: { "content-length": "8" } }),
   ).toBe("request-body")
   expect(
-    requestBypassReason({ ...read, headers: { pragma: "no-cache" } }),
+    requestBypassReason({ ...imageRead, headers: { pragma: "no-cache" } }),
   ).toBe("request-cache-control")
   const image = { "content-type": "image/webp" }
   const fresh = { "cache-control": "public,max-age=120" }

@@ -42,7 +42,16 @@ export function endToEndHeaders(headers: IncomingHttpHeaders) {
   )
 }
 
-export function requestBypassReason(request: CachePolicy.HttpRequest) {
+export function requestBypassReason(
+  request: CachePolicy.HttpRequest & {
+    share: boolean
+    kind: ReturnType<typeof staticFileKind>
+    transferEncoding: string | undefined
+  },
+) {
+  if (!request.share) return "sharing-disabled"
+  if (request.kind === "pass-through") return "pass-through"
+  if (request.transferEncoding) return "transfer-encoding"
   const headers = request.headers
   if (request.method !== "GET") return "method"
   if (headers["content-length"] && headers["content-length"] !== "0")

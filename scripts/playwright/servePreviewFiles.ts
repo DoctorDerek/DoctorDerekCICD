@@ -31,9 +31,6 @@ export function isVercelPreview(deployment: URL) {
 type CacheDecision =
   | Delivery["decision"]
   | NonNullable<ReturnType<typeof requestBypassReason>>
-  | "sharing-disabled"
-  | "pass-through"
-  | "transfer-encoding"
   | "acquisition-failed"
 
 type FailureReason =
@@ -184,11 +181,12 @@ export default async function servePreviewFiles(options: {
         } else upstream.end()
       })
     }
-    const bypass =
-      (!share && "sharing-disabled") ||
-      (kind === "pass-through" && "pass-through") ||
-      (request.headers["transfer-encoding"] && "transfer-encoding") ||
-      requestBypassReason(fileRequest)
+    const bypass = requestBypassReason({
+      ...fileRequest,
+      share,
+      kind,
+      transferEncoding: request.headers["transfer-encoding"],
+    })
     function recordDecision(decision: CacheDecision) {
       counts.decisions[decision] = (counts.decisions[decision] ?? 0) + 1
     }
