@@ -27,7 +27,10 @@ export default function previewTrafficComment(
     const gets = repeated.reduce((sum, file) => sum + file.upstreamGets, 0)
     const targets =
       repeated.length === 1 ? "one pack" : `${count(repeated.length)} packs`
-    rows.push("", `⚠️ All ${count(gets)} requests for ${targets} went upstream.`)
+    rows.push(
+      "",
+      `⚠️ All ${count(gets)} requests for ${targets} went upstream.`,
+    )
   }
   if (failures)
     rows.push(

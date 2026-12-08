@@ -50,6 +50,8 @@ it.each(["none", "direct", "broad"])(
           ACTIONS_ID_TOKEN_REQUEST_URL: "https://fixture.invalid/id",
           FIXTURE_FAILURE: failure,
           GITHUB_STEP_SUMMARY: join(cwd, "summary.md"),
+          GITHUB_OUTPUT: join(cwd, "step-output"),
+          PLAYWRIGHT_PREVIEW_REVISION: "fixture-head",
         },
       },
     )
@@ -74,6 +76,14 @@ it.each(["none", "direct", "broad"])(
     expect(await readFile(join(cwd, "summary.md"), "utf8")).toContain(
       "Broad suite requests to runner",
     )
+    const output = await readFile(join(cwd, "step-output"), "utf8")
+    expect(output).toMatch(/^preview_traffic=.+\n$/)
+    expect(JSON.parse(output.slice("preview_traffic=".length))).toEqual({
+      deployment: "fixture.vercel.app",
+      revision: "fixture-head",
+      overview: "No broad-suite requests recorded.",
+      details: "",
+    })
   },
   90_000,
 )
