@@ -211,6 +211,32 @@ it("passes through cookies, authorization, range, conditions, HEAD, writes and r
   })
 })
 
+it("distinguishes a reset before headers from an unusable redirect after acquisition", async () => {
+  const relay = await fixture((req, res) => {
+    if (req.url === "/reset.pack") res.destroy()
+    else res.writeHead(302, { location: "http://[" }).end()
+  })
+  for (const path of ["/reset.pack", "/redirect.pack"]) {
+    const reply = await fetch(relay.origin + path)
+    expect(reply.status).toBe(502)
+    expect(await reply.text()).toBe("")
+  }
+  expect(relay.traffic.get("/reset.pack")).toMatchObject({
+    requests: 1,
+    upstreamGets: 1,
+    failures: 1,
+    decisions: { "acquisition-failed": 1 },
+    failureReasons: { acquisition: 1 },
+  })
+  expect(relay.traffic.get("/redirect.pack")).toMatchObject({
+    requests: 1,
+    upstreamGets: 1,
+    failures: 1,
+    decisions: { "response-status": 1 },
+    failureReasons: { response: 1 },
+  })
+})
+
 it("discards an interrupted file for every waiter and can recover with one successful GET", async () => {
   let count = 0
   const relay = await fixture((req, res) => {

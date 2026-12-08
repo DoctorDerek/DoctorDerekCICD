@@ -31,6 +31,19 @@ it("keeps the original failure side when the pipeline tears down both streams", 
   }
 })
 
+it("reports a closed cache destination without blaming the browser", async () => {
+  const closed = new PassThrough()
+  closed.destroy()
+  await expect(
+    transferPreviewBytes(
+      Readable.from(["data"]),
+      closed,
+      "upstream-read",
+      "cache-write",
+    ),
+  ).rejects.toMatchObject({ reason: "cache-write" })
+})
+
 it("distinguishes a write failure from a client already gone at delivery", async () => {
   const broken = new Writable({
     write(_chunk, _encoding, done) {
