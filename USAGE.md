@@ -161,6 +161,21 @@ The broad suite receives an uncredentialed local `PLAYWRIGHT_TEST_BASE_URL`. Its
 
 The HTML report includes `shared-preview-traffic.json` with deployment identity, observation windows and upstream attempts. Each static target is identified by the SHA-256 of its request path and query. Compare the direct smoke and broad-suite windows with provider request counts to include any requests that reached the deployment outside the local source.
 
+Read the **File class** table in the Actions summary first. The JSON report breaks down the same counts by hashed target. Each accepted request contributes one entry to `decisions`. A failed delivery also contributes one entry to `failureReasons`. The two sums equal that row’s `requests` and `failures` respectively. A file can be reused successfully at the cache and still fail on its way to the browser.
+
+| Example decision                                     | What happened                                                                                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stored`, `joined`, `hit`                            | The runner acquired a complete file, reused the exact acquisition it waited for, or read a retained match. The last two count toward `reused`. |
+| `range`, `cookie`, `request-cache-control`           | The request itself bypassed sharing. Only the first applicable reason is counted.                                                              |
+| `no-shared-directive`, `missing-type`, `unsafe-vary` | The response did not meet a sharing prerequisite. Inspect the serving policy for that asset.                                                   |
+| `zero-freshness`, `expired`                          | The cache policy calculated no usable lifetime, or a positive lifetime had already elapsed at acquisition.                                     |
+| `unshared-after-wait`                                | The pending response could not be shared. The waiting request fetched independently without evaluating that second response for storage.       |
+| `acquisition-failed`                                 | A cache lookup or acquisition failed before a decision was available. See the failure breakdown.                                               |
+
+For example, if two tests wait on one truncated upstream body, both requests can report `upstream-read` failures for one upstream GET. A later test can retry. `client-closed` means the downstream response closed before it finished. `during-shutdown` indicates the runner was stopping when it observed the error. These categories describe observations. They cannot establish why a browser disconnected or how many requests the provider billed.
+
+The diagnostics use fixed labels and counts. They omit raw targets, header values, credentials, exception text and file contents. They add no probes, retries or changes to cache eligibility. Keep private responses, explicit revalidation and byte ranges on the live path.
+
 #### Canonical protected-preview identity lifecycle
 
 Automatic renewal is shared CI behavior, not a new account-setup decision. Do not ask for a bypass secret or a Vercel protection change to repair an expired existing GitHub identity. This implementation promotes WAYVM's existing expiry-aware fixture into one shared owner. A once-per-suite token is insufficient for a suite that can outlive it.
