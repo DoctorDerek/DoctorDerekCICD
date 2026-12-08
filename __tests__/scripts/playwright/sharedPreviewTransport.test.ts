@@ -361,6 +361,26 @@ it("propagates a bind failure before a deployment is made available", async () =
   ).rejects.toThrow("test listener unavailable")
 })
 
+it("closes the listener if startup cannot determine a usable address", async () => {
+  const closed = vi.fn()
+  vi.spyOn(Server.prototype, "address").mockImplementationOnce(function (
+    this: Server,
+  ) {
+    this.once("close", closed)
+    release.push(async () => {
+      if (this.listening) await stop(this)
+    })
+    return null
+  })
+  await expect(
+    servePreviewFiles({
+      deployment: new URL("http://127.0.0.1:1234/"),
+      share: true,
+    }),
+  ).rejects.toThrow("Missing Preview listener address")
+  await expect.poll(() => closed.mock.calls.length).toBe(1)
+})
+
 it("rejects an incomplete incoming request before opening an upstream connection", async () => {
   const upstream = await counted((_req, res) => res.end("unexpected request"))
   const address = Server.prototype.address

@@ -88,6 +88,7 @@ export default async function servePreviewFiles(options: {
       .finally(() => active.delete(done))
     active.add(done)
   })
+  let local: URL
   try {
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject)
@@ -96,14 +97,15 @@ export default async function servePreviewFiles(options: {
         resolve()
       })
     })
+    const address = server.address()
+    if (!address || typeof address === "string")
+      throw new Error("Missing Preview listener address")
+    local = new URL("http://127.0.0.1:" + address.port)
   } catch (error) {
+    server.close()
     await rm(directory, { recursive: true, force: true })
     throw error
   }
-  const address = server.address()
-  if (!address || typeof address === "string")
-    throw new Error("Missing Preview listener address")
-  const local = new URL("http://127.0.0.1:" + address.port)
 
   async function serve(request: IncomingMessage, response: ServerResponse) {
     const { method, url: target } = request
