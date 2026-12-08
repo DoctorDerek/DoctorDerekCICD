@@ -182,6 +182,9 @@ it("returns a gateway error when the upstream supplies no status or times out", 
   })
   expect((await fetch(server.origin + "/slow.json")).status).toBe(502)
   expect(server.traffic.get("/slow.json")?.failures).toBe(1)
+  expect(server.traffic.get("/slow.json")?.failureReasons).toEqual({
+    "upstream-timeout": 1,
+  })
 })
 
 it("terminates a pass-through client stream interrupted after its first bytes", async () => {
@@ -202,6 +205,9 @@ it("terminates a pass-through client stream interrupted after its first bytes", 
   received.resolve()
   await expect(reader.read()).rejects.toThrow()
   await expect.poll(() => server.traffic.get("pass-through")?.failures).toBe(1)
+  expect(server.traffic.get("pass-through")?.failureReasons).toEqual({
+    "upstream-read": 1,
+  })
 })
 
 it("cancels the upstream upload when its client interrupts the body", async () => {
@@ -220,6 +226,82 @@ it("cancels the upstream upload when its client interrupts the body", async () =
   write.destroy()
   await Promise.all([closed, aborted.promise])
   await expect.poll(() => server.traffic.get("pass-through")?.failures).toBe(1)
+  expect(server.traffic.get("pass-through")).toMatchObject({
+    decisions: { "pass-through": 1 },
+    failureReasons: { "client-upload": 1 },
+  })
+})
+
+it("keeps identity errors private and lets the next request recover", async () => {
+  const secret = "private-fixture-marker"
+  const local = await counted((_req, response) =>
+    response
+      .writeHead(200, {
+        "content-type": "application/octet-stream",
+        "cache-control": "public,max-age=60",
+      })
+      .end("complete"),
+  )
+  transport.upstream = local.origin
+  const server = await servePreviewFiles({
+    deployment: new URL("https://fixture.vercel.app/"),
+    share: true,
+    identity: vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error(secret))
+      .mockResolvedValue(secret),
+  })
+  release.push(server.close)
+  const url = server.origin + "/art.pack"
+  const first = await fetch(url)
+  expect(first.status).toBe(502)
+  expect(await first.text()).toBe("")
+  expect(await (await fetch(url)).text()).toBe("complete")
+  expect(await (await fetch(url)).text()).toBe("complete")
+  const counts = server.traffic.get("/art.pack")
+  expect(counts).toEqual({
+    kind: "pack",
+    requests: 3,
+    upstream: 1,
+    upstreamGets: 1,
+    reused: 1,
+    failures: 1,
+    decisions: { "acquisition-failed": 1, stored: 1, hit: 1 },
+    failureReasons: { identity: 1 },
+  })
+  expect(JSON.stringify(counts)).not.toContain(secret)
+})
+
+it("attributes a browser that closes a live response before its end", async () => {
+  const origin = await counted((_req, response) => {
+    response.writeHead(200, { "content-type": "text/plain" })
+    response.write("initial")
+  })
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  release.push(server.close)
+  const reply = await fetch(server.origin + "/document")
+  const reader = reply.body!.getReader()
+  expect((await reader.read()).done).toBe(false)
+  await reader.cancel()
+  await expect
+    .poll(() => server.traffic.get("pass-through")?.failureReasons)
+    .toEqual({ "client-closed": 1 })
+})
+
+it("identifies a request interrupted by closing the runner", async () => {
+  const started = Promise.withResolvers<void>()
+  const origin = await counted(() => started.resolve())
+  const server = await servePreviewFiles({ deployment: origin, share: true })
+  const pending = fetch(server.origin + "/file.json").catch(() => undefined)
+  try {
+    await started.promise
+  } finally {
+    await server.close()
+  }
+  await pending
+  expect(server.traffic.get("/file.json")?.failureReasons).toEqual({
+    "during-shutdown": 1,
+  })
 })
 
 it("propagates a bind failure before a deployment is made available", async () => {

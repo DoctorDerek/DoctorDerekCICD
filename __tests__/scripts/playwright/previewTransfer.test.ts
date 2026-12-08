@@ -1,0 +1,58 @@
+import { createReadStream, createWriteStream } from "node:fs"
+import { mkdtemp, rmdir } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { PassThrough, Readable, Writable } from "node:stream"
+import { expect, it } from "vitest"
+import transferPreviewBytes from "@/scripts/playwright/previewTransfer"
+
+it("keeps the original failure side when the pipeline tears down both streams", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "preview-stream-"))
+  const missing = join(dir, "missing", "private-fixture.pack")
+  try {
+    await expect(
+      transferPreviewBytes(
+        Readable.from(["data"]),
+        createWriteStream(missing),
+        "upstream-read",
+        "cache-write",
+      ),
+    ).rejects.toMatchObject({ reason: "cache-write", message: "cache-write" })
+    await expect(
+      transferPreviewBytes(
+        createReadStream(missing),
+        new PassThrough(),
+        "cache-read",
+        "client-write",
+      ),
+    ).rejects.toMatchObject({ reason: "cache-read", message: "cache-read" })
+  } finally {
+    await rmdir(dir)
+  }
+})
+
+it("distinguishes a write failure from a client already gone at delivery", async () => {
+  const broken = new Writable({
+    write(_chunk, _encoding, done) {
+      done(new Error("private diagnostic text"))
+    },
+  })
+  await expect(
+    transferPreviewBytes(
+      Readable.from(["data"]),
+      broken,
+      "cache-read",
+      "client-write",
+    ),
+  ).rejects.toMatchObject({ reason: "client-write", message: "client-write" })
+  const closed = new PassThrough()
+  closed.destroy()
+  await expect(
+    transferPreviewBytes(
+      Readable.from(["data"]),
+      closed,
+      "cache-read",
+      "client-write",
+    ),
+  ).rejects.toMatchObject({ reason: "client-closed" })
+})
