@@ -97,6 +97,8 @@ export default async function startHarness(config: FullConfig) {
     else res.end(JSON.stringify(site.status()))
   })
   process.env.PLAYWRIGHT_SHARING_CONTROL = (await listen(control)).origin
+  process.env.PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL = "https://fixture.vercel.app"
+  process.env.PLAYWRIGHT_VERCEL_TRUSTED_OIDC = "false"
   return async () => {
     await stop(control)
     await Promise.all(Array.from(sites.values(), (site) => site.close()))

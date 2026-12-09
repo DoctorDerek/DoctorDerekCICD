@@ -159,6 +159,8 @@ To opt in, pin the workflow and the consumer’s `doctorderek-cicd` dependency t
 
 The broad suite receives an uncredentialed local `PLAYWRIGHT_TEST_BASE_URL`. Its `PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL` identifies the Preview whose build-time behavior it is exercising. Browser contexts stay independent. Files with a fresh, explicitly shared response can be reused across workers. Private responses, ranges, revalidation and redirects reach Preview. The browser’s own HTTP cache and service worker continue to run normally.
 
+The fixture also sends the public toolbar-suppression header from the browser when its base URL matches the runner’s loopback origin and the runner identifies the upstream Preview. This covers feedback scripts loaded from a second origin. Individual games can use the shared fixture directly. Ordinary local development and human Preview sessions keep their own toolbar settings.
+
 ##### Reading the Playwright PR comment
 
 The existing Playwright comment shows SMARTCDN traffic for this run’s broad suite. Direct smoke traffic is outside these counts. Direct-only workflows keep their usual test summary.

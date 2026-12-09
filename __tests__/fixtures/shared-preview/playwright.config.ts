@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test"
 export default defineConfig({
   globalSetup: "./harness.ts",
   testDir: ".",
-  testMatch: "sharing.spec.ts",
+  testMatch: ["sharing.spec.ts", "toolbar.spec.ts"],
   fullyParallel: true,
   workers: 2,
   retries: 0,

@@ -107,6 +107,39 @@ it("sends the parent identity to the selected Preview, translates same-origin br
   expect(identity).toHaveBeenCalledOnce()
 })
 
+it("keeps shared Preview authentication on the selected origin when feedback loads elsewhere", async () => {
+  const feedbackHeaders: { skip: boolean; authenticated: boolean }[] = []
+  const feedback = await counted((request, response) => {
+    feedbackHeaders.push({
+      skip: request.headers["x-vercel-skip-toolbar"] === "1",
+      authenticated: "x-vercel-trusted-oidc-idp-token" in request.headers,
+    })
+    response.writeHead(204).end()
+  })
+  const authenticatedRequests: boolean[] = []
+  const preview = await counted((request, response) => {
+    authenticatedRequests.push(
+      request.headers["x-vercel-trusted-oidc-idp-token"] === "fixture-only",
+    )
+    response
+      .writeHead(302, { location: new URL("/feedback.js", feedback).href })
+      .end()
+  })
+  transport.upstream = preview.origin
+  const source = await servePreviewFiles({
+    deployment: new URL("https://fixture.vercel.app"),
+    identity: async () => "fixture-only",
+    share: true,
+  })
+  release.push(source.close)
+  const response = await fetch(source.origin + "/feedback", {
+    headers: { "x-vercel-skip-toolbar": "1" },
+  })
+  expect(response.status).toBe(204)
+  expect(authenticatedRequests).toEqual([true])
+  expect(feedbackHeaders).toEqual([{ skip: true, authenticated: false }])
+})
+
 it("keeps document and failed-write responses live and invalidates the same-deployment representations named by a successful write", async () => {
   let revision = 0
   const origin = await counted((req, res) => {
