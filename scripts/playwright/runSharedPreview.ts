@@ -8,10 +8,8 @@ import previewTrafficComment from "./previewTrafficComment"
 import previewTrafficSummary, {
   previewDeliveryCounts,
 } from "./previewTrafficSummary"
-import servePreviewFiles, {
-  isVercelPreview,
-  PREVIEW_READ_TIMEOUT_MS,
-} from "./servePreviewFiles"
+import { isVercelPreview } from "./previewTarget"
+import servePreviewFiles, { PREVIEW_READ_TIMEOUT_MS } from "./servePreviewFiles"
 
 function runPlaywright(args: string[], env: NodeJS.ProcessEnv) {
   const cli = createRequire(resolve("package.json")).resolve(

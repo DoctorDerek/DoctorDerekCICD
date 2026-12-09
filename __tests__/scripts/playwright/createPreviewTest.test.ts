@@ -34,6 +34,20 @@ it.each([
     expected: "1 passed",
   },
   {
+    name: "preserves application headers on a shared Preview without requesting credentials",
+    environment: {
+      PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "false",
+      PLAYWRIGHT_TEST_BASE_URL: "http://127.0.0.1:3106",
+      PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL: "https://synthetic-preview.vercel.app",
+      PREVIEW_FIXTURE_BASE_URL: "http://127.0.0.1:3106",
+      PREVIEW_FIXTURE_EXPECT_TOOLBAR: "1",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
+    },
+    status: 0,
+    expected: "1 passed",
+  },
+  {
     name: "rejects missing runner credentials explicitly",
     environment: { ACTIONS_ID_TOKEN_REQUEST_TOKEN: "" },
     status: 1,
@@ -90,6 +104,7 @@ it.each([
             ...process.env,
             GITHUB_ACTIONS: "false",
             PLAYWRIGHT_TEST_BASE_URL: "",
+            PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL: "",
             PREVIEW_FIXTURE_EXPECT_TOOLBAR: "",
             PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "true",
             ACTIONS_ID_TOKEN_REQUEST_URL:

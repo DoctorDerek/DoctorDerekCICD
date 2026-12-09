@@ -42,6 +42,7 @@ beforeEach(() => {
   extend.mockClear().mockReturnValue(base)
   loadRuntimeModule.mockReturnValue({ default: createPreviewTest })
   vi.stubEnv("PLAYWRIGHT_VERCEL_TRUSTED_OIDC", "true")
+  vi.stubEnv("PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL", undefined)
   vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://issuer.example.test")
   vi.stubEnv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "synthetic-request-token")
   vi.stubEnv("GITHUB_ACTIONS", "false")
@@ -99,16 +100,28 @@ it("preserves local headers without requesting an identity", async () => {
   expect(request).not.toHaveBeenCalled()
 })
 
+const directPreview = "https://preview.vercel.app"
+const sharedSource = "http://127.0.0.1:3106"
+
 it.each([
-  ["https://preview.vercel.app/path", "https://preview.vercel.app/", "1"],
-  ["https://preview.vercel.app", "https://other.vercel.app", undefined],
-  ["https://preview.vercel.app", undefined, undefined],
-  [undefined, "https://preview.vercel.app", undefined],
-  ["http://localhost:3106", "http://localhost:3106", undefined],
+  [directPreview + "/path", directPreview + "/", undefined, true],
+  [directPreview, "https://other.vercel.app", undefined, false],
+  [directPreview, undefined, undefined, false],
+  [undefined, directPreview, undefined, false],
+  ["http://localhost:3106", "http://localhost:3106", undefined, false],
+  [sharedSource, sharedSource, directPreview, true],
+  [sharedSource + "/game", sharedSource, directPreview + "/", true],
+  [sharedSource, "http://127.0.0.1:3107", directPreview, false],
+  [sharedSource, sharedSource, undefined, false],
+  [sharedSource, sharedSource, "https://unrelated.example.test", false],
+  [sharedSource, sharedSource, "http://preview.vercel.app", false],
+  [sharedSource, sharedSource, directPreview + "/path", false],
+  ["http://localhost:3106", "http://localhost:3106", directPreview, false],
 ] as const)(
-  "uses the workflow Preview origin for public target %s with deployment %s",
-  async (baseURL, previewURL, toolbar) => {
+  "resolves toolbar policy for %s with workflow base %s and shared deployment %s",
+  async (baseURL, previewURL, sharedDeployment, toolbar) => {
     vi.stubEnv("PLAYWRIGHT_TEST_BASE_URL", previewURL)
+    vi.stubEnv("PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL", sharedDeployment)
     const fixtures = registerFixtures()
     const provide = vi.fn<(headers: Headers) => Promise<void>>()
     await fixtures.extraHTTPHeaders(
@@ -117,7 +130,7 @@ it.each([
       { timeout: 30_000, annotations: [] },
     )
     expect(provide).toHaveBeenCalledWith(
-      toolbar ? { "x-vercel-skip-toolbar": toolbar } : undefined,
+      toolbar ? { "x-vercel-skip-toolbar": "1" } : undefined,
     )
     expect(request).not.toHaveBeenCalled()
   },

@@ -3,6 +3,7 @@ import {
   previewIdentityFromEnvironment,
   type PreviewIdentityResolver,
 } from "./previewIdentity"
+import { isAutomatedPreview, TOOLBAR_SKIP_HEADERS } from "./previewTarget"
 
 type PreviewWorkerFixtures = {
   resolvePreviewIdentity: PreviewIdentityResolver | null
@@ -47,12 +48,15 @@ export default function createPreviewTest(
         deployment.hostname.endsWith(".vercel.app")
       const previewHeaders = {
         ...extraHTTPHeaders,
-        "x-vercel-skip-toolbar": "1",
+        ...TOOLBAR_SKIP_HEADERS,
       }
       if (resolvePreviewIdentity === null) {
-        const preview = URL.parse(process.env.PLAYWRIGHT_TEST_BASE_URL ?? "")
         await provide(
-          isVercelDeployment && deployment.origin === preview?.origin
+          isAutomatedPreview(
+            deployment,
+            URL.parse(process.env.PLAYWRIGHT_TEST_BASE_URL ?? ""),
+            URL.parse(process.env.PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL ?? ""),
+          )
             ? previewHeaders
             : extraHTTPHeaders,
         )
