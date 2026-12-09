@@ -60,6 +60,21 @@ it.each([
     expected: "Protected-preview tests require trace recording to be off",
   },
   {
+    name: "accepts a disabled object-form trace through the protected fixture",
+    environment: { PREVIEW_FIXTURE_TRACE_OBJECT: "true" },
+    status: 0,
+    expected: "3 passed",
+  },
+  {
+    name: "refuses an enabled object-form trace through the protected fixture",
+    environment: {
+      PREVIEW_FIXTURE_TRACE: "on",
+      PREVIEW_FIXTURE_TRACE_OBJECT: "true",
+    },
+    status: 1,
+    expected: "Protected-preview tests require trace recording to be off",
+  },
+  {
     name: "rejects untrusted preview targets",
     environment: { PREVIEW_FIXTURE_BASE_URL: "https://untrusted.example.test" },
     status: 1,
@@ -106,6 +121,7 @@ it.each([
             PLAYWRIGHT_TEST_BASE_URL: "",
             PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL: "",
             PREVIEW_FIXTURE_EXPECT_TOOLBAR: "",
+            PREVIEW_FIXTURE_TRACE_OBJECT: "",
             PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "true",
             ACTIONS_ID_TOKEN_REQUEST_URL:
               "https://synthetic-issuer.example.test",

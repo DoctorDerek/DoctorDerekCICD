@@ -13,10 +13,11 @@ export default function createPreviewTest(
   base: typeof test,
   { minimumValidityMs = 0 }: Readonly<{ minimumValidityMs?: number }> = {},
 ): typeof test {
-  if (!Number.isFinite(minimumValidityMs) || minimumValidityMs < 0)
+  if (!Number.isFinite(minimumValidityMs) || minimumValidityMs < 0) {
     throw new Error(
       "Preview identity validity reserve must be finite and nonnegative",
     )
+  }
 
   return base.extend<Record<never, never>, PreviewWorkerFixtures>({
     resolvePreviewIdentity: [
@@ -26,13 +27,12 @@ export default function createPreviewTest(
           return
         }
         const trace = workerInfo.project.use.trace
-        if (
-          trace !== "off" &&
-          (typeof trace !== "object" || trace.mode !== "off")
-        )
+        const traceMode = typeof trace === "object" ? trace.mode : trace
+        if (traceMode !== "off") {
           throw new Error(
             "Protected-preview tests require trace recording to be off",
           )
+        }
         await provide(previewIdentityFromEnvironment())
       },
       { scope: "worker" },
