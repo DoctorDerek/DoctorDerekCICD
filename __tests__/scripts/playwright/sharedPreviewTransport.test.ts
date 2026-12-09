@@ -1,5 +1,4 @@
 import {
-  ClientRequest,
   createServer,
   request as httpRequest,
   Server,
@@ -8,12 +7,19 @@ import {
   type RequestOptions,
 } from "node:http"
 import { once } from "node:events"
+import type { Socket } from "node:net"
 import { text } from "node:stream/consumers"
 import { afterEach, expect, it, vi } from "vitest"
 import { listen, stop } from "@/__tests__/fixtures/shared-preview/loopback"
-import servePreviewFiles from "@/scripts/playwright/servePreviewFiles"
+import servePreviewFiles, {
+  PREVIEW_READ_TIMEOUT_MS,
+} from "@/scripts/playwright/servePreviewFiles"
 
-const transport = vi.hoisted(() => ({ upstream: "", omitStatus: false }))
+const transport = vi.hoisted(() => ({
+  upstream: "",
+  omitStatus: false,
+  onSocket: vi.fn<(socket: Socket) => void>(),
+}))
 vi.mock("node:https", () => ({
   request: (
     url: URL,
@@ -21,7 +27,7 @@ vi.mock("node:https", () => ({
     listener: (message: IncomingMessage) => void,
   ) => {
     if (!transport.upstream) throw new Error("No loopback transport configured")
-    return httpRequest(
+    const request = httpRequest(
       new URL(url.pathname + url.search, transport.upstream),
       options,
       (message) => {
@@ -29,6 +35,8 @@ vi.mock("node:https", () => ({
         listener(message)
       },
     )
+    request.once("socket", transport.onSocket)
+    return request
   },
 }))
 const release: Array<() => Promise<void>> = []
@@ -42,6 +50,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
   transport.upstream = ""
   transport.omitStatus = false
+  transport.onSocket.mockReset()
   for (const finish of release.splice(0).reverse()) await finish()
 })
 
@@ -154,6 +163,23 @@ it("keeps document and failed-write responses live and invalidates the same-depl
   expect(server.traffic.get("pass-through")?.reused).toBe(0)
 })
 
+it("sets the Preview timeout on a new socket before it connects", async () => {
+  const origin = await counted((_request, response) => response.end("ready"))
+  transport.upstream = origin.origin
+  const server = await servePreviewFiles({
+    deployment: new URL("https://fixture.vercel.app/"),
+    share: true,
+  })
+  release.push(server.close)
+  let connectingTimeout: number | undefined
+  transport.onSocket.mockImplementationOnce((socket) => {
+    if (socket.connecting) connectingTimeout = socket.timeout
+  })
+  expect(await (await fetch(server.origin)).text()).toBe("ready")
+  expect(connectingTimeout).toBe(PREVIEW_READ_TIMEOUT_MS)
+  expect(transport.onSocket).toHaveBeenCalledOnce()
+})
+
 it("returns a gateway error when the upstream supplies no status or times out", async () => {
   const origin = await counted((req, res) => {
     if (req.url !== "/slow.json")
@@ -173,14 +199,7 @@ it("returns a gateway error when the upstream supplies no status or times out", 
   transport.omitStatus = true
   expect((await fetch(server.origin + "/data.json")).status).toBe(502)
   transport.omitStatus = false
-  const setTimeout = ClientRequest.prototype.setTimeout
-  vi.spyOn(ClientRequest.prototype, "setTimeout").mockImplementation(function (
-    this: ClientRequest,
-    _delay,
-    callback,
-  ) {
-    return setTimeout.call(this, 30, callback)
-  })
+  transport.onSocket.mockImplementationOnce((socket) => socket.setTimeout(30))
   expect((await fetch(server.origin + "/slow.json")).status).toBe(502)
   expect(server.traffic.get("/slow.json")?.failures).toBe(1)
   expect(server.traffic.get("/slow.json")?.failureReasons).toEqual({

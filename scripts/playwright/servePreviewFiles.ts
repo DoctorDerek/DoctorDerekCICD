@@ -175,11 +175,16 @@ export default async function servePreviewFiles(options: {
       const send = deployment.protocol === "https:" ? requestHttps : requestHttp
       const upstream = send(
         url,
-        { method, headers: upstreamHeaders, signal: shutdown.signal },
+        {
+          method,
+          headers: upstreamHeaders,
+          signal: shutdown.signal,
+          timeout: PREVIEW_READ_TIMEOUT_MS,
+        },
         resolve,
       )
       upstream.on("error", reject)
-      upstream.setTimeout(PREVIEW_READ_TIMEOUT_MS, () =>
+      upstream.once("timeout", () =>
         upstream.destroy(new PreviewTransferError("upstream-timeout")),
       )
       if (
