@@ -34,6 +34,20 @@ it.each([
     expected: "1 passed",
   },
   {
+    name: "preserves application headers on a shared Preview without requesting credentials",
+    environment: {
+      PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "false",
+      PLAYWRIGHT_TEST_BASE_URL: "http://127.0.0.1:3106",
+      PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL: "https://synthetic-preview.vercel.app",
+      PREVIEW_FIXTURE_BASE_URL: "http://127.0.0.1:3106",
+      PREVIEW_FIXTURE_EXPECT_TOOLBAR: "1",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
+    },
+    status: 0,
+    expected: "1 passed",
+  },
+  {
     name: "rejects missing runner credentials explicitly",
     environment: { ACTIONS_ID_TOKEN_REQUEST_TOKEN: "" },
     status: 1,
@@ -42,6 +56,21 @@ it.each([
   {
     name: "refuses credential-bearing traces",
     environment: { PREVIEW_FIXTURE_TRACE: "on" },
+    status: 1,
+    expected: "Protected-preview tests require trace recording to be off",
+  },
+  {
+    name: "accepts a disabled object-form trace through the protected fixture",
+    environment: { PREVIEW_FIXTURE_TRACE_OBJECT: "true" },
+    status: 0,
+    expected: "3 passed",
+  },
+  {
+    name: "refuses an enabled object-form trace through the protected fixture",
+    environment: {
+      PREVIEW_FIXTURE_TRACE: "on",
+      PREVIEW_FIXTURE_TRACE_OBJECT: "true",
+    },
     status: 1,
     expected: "Protected-preview tests require trace recording to be off",
   },
@@ -90,7 +119,9 @@ it.each([
             ...process.env,
             GITHUB_ACTIONS: "false",
             PLAYWRIGHT_TEST_BASE_URL: "",
+            PLAYWRIGHT_PREVIEW_DEPLOYMENT_URL: "",
             PREVIEW_FIXTURE_EXPECT_TOOLBAR: "",
+            PREVIEW_FIXTURE_TRACE_OBJECT: "",
             PLAYWRIGHT_VERCEL_TRUSTED_OIDC: "true",
             ACTIONS_ID_TOKEN_REQUEST_URL:
               "https://synthetic-issuer.example.test",

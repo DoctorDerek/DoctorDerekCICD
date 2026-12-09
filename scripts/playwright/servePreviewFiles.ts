@@ -16,6 +16,7 @@ import {
   requestBypassReason,
   staticFileKind,
 } from "./previewFilePolicy"
+import { isVercelPreview, TOOLBAR_SKIP_HEADERS } from "./previewTarget"
 import transferPreviewBytes, {
   PreviewTransferError,
   upstreamErrorSample,
@@ -24,14 +25,6 @@ import transferPreviewBytes, {
 export const PREVIEW_READ_TIMEOUT_MS = 60_000
 const MAX_UPSTREAM_ERROR_SAMPLES = 64
 
-export function isVercelPreview(deployment: URL) {
-  return (
-    deployment.protocol === "https:" &&
-    deployment.hostname.endsWith(".vercel.app") &&
-    !deployment.port &&
-    deployment.href === deployment.origin + "/"
-  )
-}
 type CacheDecision =
   | Delivery["decision"]
   | NonNullable<ReturnType<typeof requestBypassReason>>
@@ -159,7 +152,7 @@ export default async function servePreviewFiles(options: {
     }
     async function fetchFile() {
       const upstreamHeaders = { ...headers }
-      if (protectedHost) upstreamHeaders["x-vercel-skip-toolbar"] = "1"
+      if (protectedHost) Object.assign(upstreamHeaders, TOOLBAR_SKIP_HEADERS)
       if (identity) {
         try {
           upstreamHeaders["x-vercel-trusted-oidc-idp-token"] = await identity()
