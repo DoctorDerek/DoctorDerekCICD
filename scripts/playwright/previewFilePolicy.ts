@@ -83,6 +83,29 @@ export type ResponseBypass =
   | "expired"
   | "requires-revalidation"
 
+export function reuseBypassReason(
+  policy: CachePolicy,
+  request: CachePolicy.HttpRequest,
+) {
+  let matches = policy.satisfiesWithoutRevalidation(request)
+  if (!matches && !policy.stale()) {
+    const snapshot = policy.toObject()
+    const { "must-revalidate": mustRevalidate, ...directives } = snapshot.rescc
+    const cacheControls = [
+      snapshot.resh["cache-control"],
+      request.headers["cache-control"],
+    ].join(",")
+    // ONE-TIME EXCEPTION: 4.3.0 checks must-revalidate before freshness and parses directive names case-sensitively (RFC 9111 §5.2).
+    if (mustRevalidate && !/(?:^|,)\s*[^=,\s]*[A-Z]/.test(cacheControls)) {
+      const matcher = CachePolicy.fromObject({ ...snapshot, rescc: directives })
+      matches = matcher.satisfiesWithoutRevalidation(request)
+    }
+  }
+  if (policy.stale())
+    return policy.maxAge() === 0 ? "zero-freshness" : "expired"
+  if (!matches) return "requires-revalidation"
+}
+
 export default function previewFilePolicy(
   request: CachePolicy.HttpRequest,
   status: number,
@@ -125,9 +148,5 @@ export default function previewFilePolicy(
     { shared: true, cacheHeuristic: 0, immutableMinTimeToLive: 0 },
   )
   if (!policy.storable()) return "not-storable"
-  if (policy.stale())
-    return policy.maxAge() === 0 ? "zero-freshness" : "expired"
-  if (!policy.satisfiesWithoutRevalidation(request))
-    return "requires-revalidation"
-  return policy
+  return reuseBypassReason(policy, request) ?? policy
 }

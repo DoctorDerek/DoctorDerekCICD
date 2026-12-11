@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { IncomingMessage } from "node:http"
 import { Socket } from "node:net"
 import { tmpdir } from "node:os"
@@ -9,6 +9,7 @@ import createPreviewFileCache from "@/scripts/playwright/previewFileCache"
 import previewFilePolicy, {
   endToEndHeaders,
   requestBypassReason,
+  reuseBypassReason,
   staticFileKind,
 } from "@/scripts/playwright/previewFilePolicy"
 
@@ -94,6 +95,45 @@ it("preserves only end-to-end fields and requires explicit, compatible public ca
     ),
   ).toBe("requires-revalidation")
 })
+it("honors reader constraints and the received age of a fresh must-revalidate response", () => {
+  let now = Date.now()
+  vi.spyOn(Date, "now").mockImplementation(() => now)
+  const request = {
+    method: "GET",
+    url: "https://unit.example/art.webp",
+    headers: { accept: "image/webp" },
+  }
+  const headers = {
+    "content-type": "image/webp",
+    "cache-control": "public, max-age=60, must-revalidate",
+    vary: "Accept",
+    age: "58",
+  }
+  const policy = previewFilePolicy(request, 200, headers)
+  if (typeof policy === "string") throw new Error(policy)
+  for (const constraints of [
+    { accept: "image/png" },
+    { accept: "image/webp", "cache-control": "min-fresh=3" },
+    { accept: "image/webp", "cache-control": "max-age=10" },
+    { accept: "image/webp", "cache-control": "mIn-FrEsH=3" },
+  ]) {
+    expect(
+      reuseBypassReason(policy, { ...request, headers: constraints }),
+    ).toBe("requires-revalidation")
+  }
+  now += 1000
+  expect(reuseBypassReason(policy, request)).toBeUndefined()
+  expect(policy.responseHeaders()).toMatchObject({ ...headers, age: "59" })
+  expect(
+    previewFilePolicy(request, 200, {
+      ...headers,
+      "cache-control": headers["cache-control"] + ", PrIvAtE",
+    }),
+  ).toBe("requires-revalidation")
+  now += 1000
+  expect(reuseBypassReason(policy, request)).toBe("expired")
+})
+
 it("never retains an incomplete response and reacquires an expired representation", async () => {
   const dir = await mkdtemp(join(tmpdir(), "preview-cache-case-"))
   const cache = createPreviewFileCache(dir)
@@ -110,7 +150,7 @@ it("never retains an incomplete response and reacquires an expired representatio
     message.statusCode = status
     message.headers = {
       "content-type": "image/webp",
-      "cache-control": "public,max-age=1",
+      "cache-control": "public,max-age=1,must-revalidate",
     }
     message.complete = complete
     message.push(data)
@@ -136,11 +176,20 @@ it("never retains an incomplete response and reacquires an expired representatio
       kind: "stored",
       decision: "hit",
     })
-    now += 2000
-    expect(await cache.read(key, acquire)).toMatchObject({
-      kind: "stored",
-      decision: "stored",
-    })
+    now += 1000
+    await expect(
+      cache.read(
+        { ...key, headers: { "cache-control": "max-stale=60" } },
+        async () => {
+          throw new Error("Origin unavailable")
+        },
+      ),
+    ).rejects.toThrow("Origin unavailable")
+    acquire.mockImplementationOnce(() => response("new generation", true, 200))
+    const refreshed = await cache.read(key, acquire)
+    if (refreshed.kind === "live") throw new Error(refreshed.decision)
+    expect(refreshed.decision).toBe("stored")
+    expect(await readFile(refreshed.entry.file, "utf8")).toBe("new generation")
     expect(acquire).toHaveBeenCalledTimes(2)
   } finally {
     for (const socket of connections) socket.destroy()

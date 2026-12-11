@@ -32,7 +32,12 @@ async function startPair(share: boolean) {
       .then(() => {
         res.writeHead(200, {
           "content-type": asset.mime,
-          "cache-control": "public, max-age=3600",
+          ...(path === "/loose.png"
+            ? {
+                "cache-control": "public, max-age=31536000, must-revalidate",
+                vary: "Accept",
+              }
+            : { "cache-control": "public, max-age=3600" }),
           "content-length": Buffer.byteLength(asset.body),
         })
         res.end(asset.body)
