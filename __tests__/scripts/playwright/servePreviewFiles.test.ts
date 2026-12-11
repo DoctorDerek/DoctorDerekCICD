@@ -23,98 +23,131 @@ afterEach(async () => {
   await Promise.all(close.splice(0).map((stop) => stop()))
 })
 
-it("isolates deployment, query and negotiated bytes, including simultaneous first reads", async () => {
-  const count = new Map<string, number>()
-  const source = (revision: string) =>
-    fixture((req, res) => {
-      const variant =
-        revision + " " + req.url + " " + req.headers["accept-language"]
-      count.set(variant, (count.get(variant) ?? 0) + 1)
-      res
-        .writeHead(200, { ...publicJson, vary: "Accept-Language" })
-        .end(variant)
-    })
-  const first = await source("one"),
-    second = await source("two")
-  async function get(origin: string, query: string, language: string) {
-    return (
-      await fetch(origin + "/data.json?" + query, {
-        headers: { "accept-language": language },
+it.each([
+  ["accept-language", "es", "en"],
+  ["accept", "application/json", "application/ld+json"],
+] as const)(
+  "isolates deployment, query and %s variants on simultaneous first reads",
+  async (vary, primary, other) => {
+    const count = new Map<string, number>()
+    const source = (revision: string) =>
+      fixture((req, res) => {
+        const variant = revision + " " + req.url + " " + req.headers[vary]
+        count.set(variant, (count.get(variant) ?? 0) + 1)
+        res
+          .writeHead(200, {
+            ...publicJson,
+            "cache-control": "public, max-age=300, must-revalidate",
+            vary,
+          })
+          .end(variant)
       })
-    ).text()
-  }
-  const values = await Promise.all([
-    get(first.origin, "w=80", "es"),
-    get(first.origin, "w=80", "en"),
-    get(first.origin, "w=80", "es"),
-    get(first.origin, "w=90", "es"),
-    get(second.origin, "w=80", "es"),
-  ])
-  expect(values).toEqual([
-    "one /data.json?w=80 es",
-    "one /data.json?w=80 en",
-    "one /data.json?w=80 es",
-    "one /data.json?w=90 es",
-    "two /data.json?w=80 es",
-  ])
-  expect([...count.values()]).toEqual([1, 1, 1, 1])
-  expect(await get(first.origin, "w=80", "en")).toBe("one /data.json?w=80 en")
-  expect(first.traffic.get("/data.json?w=80")?.upstreamGets).toBe(2)
-  expect(first.traffic.get("/data.json?w=80")?.decisions.stored).toBe(2)
-  expect(first.traffic.get("/data.json?w=80")?.reused).toBe(2)
-})
-
-it("counts the actual policy decision for a pack and a concurrent unshared follow-up", async () => {
-  const path = "/characters.pack"
-  const release = Promise.withResolvers<void>()
-  let calls = 0
-  const relay = await fixture((_req, response) => {
-    calls++
-    void release.promise.then(() =>
-      response
-        .writeHead(200, {
-          "content-type": "application/octet-stream",
-          "cache-control": "public, max-age=0, must-revalidate",
+    const first = await source("one"),
+      second = await source("two")
+    async function get(origin: string, query: string, variant: string) {
+      return (
+        await fetch(origin + "/data.json?" + query, {
+          headers: { [vary]: variant },
         })
-        .end("pack"),
+      ).text()
+    }
+    const values = await Promise.all([
+      get(first.origin, "w=80", primary),
+      get(first.origin, "w=80", other),
+      get(first.origin, "w=80", primary),
+      get(first.origin, "w=90", primary),
+      get(second.origin, "w=80", primary),
+    ])
+    expect(values).toEqual([
+      `one /data.json?w=80 ${primary}`,
+      `one /data.json?w=80 ${other}`,
+      `one /data.json?w=80 ${primary}`,
+      `one /data.json?w=90 ${primary}`,
+      `two /data.json?w=80 ${primary}`,
+    ])
+    expect([...count.values()]).toEqual([1, 1, 1, 1])
+    expect(await get(first.origin, "w=80", other)).toBe(
+      `one /data.json?w=80 ${other}`,
     )
-  })
-  const get = async () => (await fetch(relay.origin + path)).text()
-  const pending = Promise.all([get(), get()])
-  try {
-    await expect
-      .poll(() => [relay.traffic.get(path)?.requests, calls])
-      .toEqual([2, 1])
-  } finally {
-    release.resolve()
-  }
-  expect(await pending).toEqual(["pack", "pack"])
-  expect(await get()).toBe("pack")
-  expect(calls).toBe(3)
-  expect(relay.traffic.get(path)).toMatchObject({
-    requests: 3,
-    upstreamGets: 3,
-    reused: 0,
-    failures: 0,
-    decisions: { "zero-freshness": 2, "unshared-after-wait": 1 },
-    failureReasons: {},
-  })
-})
+    expect(first.traffic.get("/data.json?w=80")?.upstreamGets).toBe(2)
+    expect(first.traffic.get("/data.json?w=80")?.decisions.stored).toBe(2)
+    expect(first.traffic.get("/data.json?w=80")?.reused).toBe(2)
+  },
+)
+
+it.each([
+  [0, 3, { "zero-freshness": 2, "unshared-after-wait": 1 }],
+  [31_536_000, 1, { stored: 1, joined: 1, hit: 1 }],
+] as const)(
+  "preserves must-revalidate on concurrent and later pack reads with max-age=%i",
+  async (maxAge, expectedGets, decisions) => {
+    const path = "/characters.pack"
+    const cacheControl = `public, max-age=${maxAge}, must-revalidate`
+    const release = Promise.withResolvers<void>()
+    let calls = 0
+    const relay = await fixture((_req, response) => {
+      calls++
+      void release.promise.then(() =>
+        response
+          .writeHead(200, {
+            "content-type": "application/octet-stream",
+            "cache-control": cacheControl,
+            vary: "Accept",
+            age: "128",
+          })
+          .end("pack"),
+      )
+    })
+    async function get() {
+      const response = await fetch(relay.origin + path, {
+        headers: { accept: "application/octet-stream" },
+      })
+      expect(response.headers.get("cache-control")).toBe(cacheControl)
+      expect(response.headers.get("vary")).toBe("Accept")
+      expect(Number(response.headers.get("age"))).toBeGreaterThanOrEqual(128)
+      return response.text()
+    }
+    const pending = Promise.all([get(), get()])
+    try {
+      await expect
+        .poll(() => [relay.traffic.get(path)?.requests, calls])
+        .toEqual([2, 1])
+    } finally {
+      release.resolve()
+    }
+    expect(await pending).toEqual(["pack", "pack"])
+    expect(await get()).toBe("pack")
+    expect(calls).toBe(expectedGets)
+    expect(relay.traffic.get(path)).toMatchObject({
+      requests: 3,
+      upstreamGets: expectedGets,
+      reused: 3 - expectedGets,
+      failures: 0,
+      decisions,
+      failureReasons: {},
+    })
+  },
+)
 
 it.each([
   [
     "private",
-    { "cache-control": "private, max-age=300" },
+    { "cache-control": "private, max-age=300, must-revalidate" },
     "no-shared-directive",
   ],
   [
     "no-store",
-    { "cache-control": "public, no-store, max-age=300" },
+    { "cache-control": "public, no-store, max-age=300, must-revalidate" },
     "not-storable",
   ],
   [
     "revalidation",
     { "cache-control": "public, max-age=0, must-revalidate" },
+    "zero-freshness",
+  ],
+  [
+    "response no-cache",
+    { "cache-control": "public, no-cache, max-age=300, must-revalidate" },
     "zero-freshness",
   ],
   ["expired at upstream", { age: "400" }, "expired"],
