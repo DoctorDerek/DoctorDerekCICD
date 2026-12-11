@@ -4,7 +4,10 @@ import { rm } from "node:fs/promises"
 import type { IncomingMessage } from "node:http"
 import { join } from "node:path"
 import type CachePolicy from "http-cache-semantics"
-import previewFilePolicy, { type ResponseBypass } from "./previewFilePolicy"
+import previewFilePolicy, {
+  reuseBypassReason,
+  type ResponseBypass,
+} from "./previewFilePolicy"
 import transferPreviewBytes, { PreviewTransferError } from "./previewTransfer"
 
 type StoredFile = Readonly<{ file: string; policy: CachePolicy }>
@@ -63,8 +66,7 @@ export default function createPreviewFileCache(directory: string) {
     let waitedFor: StoredFile | undefined
     for (;;) {
       const entry = group.variants.find(
-        ({ policy }) =>
-          !policy.stale() && policy.satisfiesWithoutRevalidation(request),
+        ({ policy }) => !reuseBypassReason(policy, request),
       )
       if (entry)
         return {
