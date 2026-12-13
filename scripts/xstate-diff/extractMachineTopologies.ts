@@ -4,7 +4,7 @@ import { addStateTransitions } from "@/scripts/xstate-diff/extractMachineTransit
 import {
   addDiagnostic,
   compareText,
-  getMachineVariableName,
+  getMachineSourceName,
   getPositionLocation,
   getPropertyAssignment,
   getPropertyName,
@@ -16,6 +16,7 @@ import {
   type MachineExtractionContext,
 } from "@/scripts/xstate-diff/xstateAst"
 import {
+  UNRESOLVED_MACHINE_IDENTITY,
   XSTATE_DIFF_LIMITS,
   XStateAnalysisLimitError,
   type XStateDiagnostic,
@@ -139,9 +140,10 @@ const resolveTransitionTarget = (
   } else if (targetDescriptor.startsWith(".")) {
     candidateTargetId = `${sourceId}${targetDescriptor}`
   } else {
-    const sourceParentId = sourceId.includes(".")
-      ? sourceId.slice(0, sourceId.lastIndexOf("."))
-      : context.machineId
+    const sourceParentId =
+      sourceId === context.machineId
+        ? context.machineId
+        : sourceId.slice(0, sourceId.lastIndexOf("."))
     candidateTargetId = `${sourceParentId}.${targetDescriptor}`
   }
 
@@ -205,13 +207,36 @@ const resolveTransitions = (context: MachineExtractionContext) => {
 }
 
 const extractMachine = (
-  callExpression: ts.CallExpression,
-  configuration: ts.ObjectLiteralExpression,
-  filePath: string,
-  sourceFile: ts.SourceFile,
-): XStateMachineTopology => {
-  const variableName = getMachineVariableName(callExpression)
-  const machineId = readStaticPropertyText(configuration, "id") ?? variableName
+  call: ts.CallExpression,
+  document: Pick<
+    MachineExtractionContext,
+    "filePath" | "sourceFile" | "diagnostics"
+  >,
+): XStateMachineTopology | undefined => {
+  const configuration = call.arguments[0] && unwrapExpression(call.arguments[0])
+  if (!configuration || !ts.isObjectLiteralExpression(configuration)) {
+    addDiagnostic(
+      document,
+      call,
+      "unsupported-machine-configuration",
+      "A dynamic machine configuration could not be analyzed.",
+    )
+    return undefined
+  }
+
+  const sourceName = getMachineSourceName(call)
+  const machineId = readStaticPropertyText(configuration, "id") ?? sourceName
+  if (!machineId) {
+    addDiagnostic(
+      document,
+      call,
+      UNRESOLVED_MACHINE_IDENTITY,
+      "No static ID or stable source name identifies this machine. Unmatched changes in this file may be omitted.",
+    )
+    return undefined
+  }
+
+  const { filePath, sourceFile } = document
   const diagnostics: XStateDiagnostic[] = []
   const context: MachineExtractionContext = {
     diagnostics,
@@ -228,8 +253,9 @@ const extractMachine = (
   return {
     key: `${filePath}#${machineId}`,
     id: machineId,
-    variableName,
+    variableName: sourceName ?? machineId,
     filePath,
+    location: getSourceLocation(sourceFile, filePath, call),
     nodes: context.nodes.sort((leftNode, rightNode) =>
       compareText(leftNode.id, rightNode.id),
     ),
@@ -270,39 +296,20 @@ const extractDocumentMachines = ({
     }),
   )
 
+  const document = { diagnostics, filePath, sourceFile }
+  let machineCount = 0
   const visitNode = (node: ts.Node) => {
     if (ts.isCallExpression(node) && isMachineFactoryCall(node)) {
-      const configurationExpression = node.arguments[0]
-
-      if (
-        configurationExpression &&
-        ts.isObjectLiteralExpression(unwrapExpression(configurationExpression))
-      ) {
-        machines.push(
-          extractMachine(
-            node,
-            unwrapExpression(
-              configurationExpression,
-            ) as ts.ObjectLiteralExpression,
-            filePath,
-            sourceFile,
-          ),
-        )
-      } else {
-        addDiagnostic(
-          { diagnostics, filePath, sourceFile },
-          node,
-          "unsupported-machine-configuration",
-          "A dynamic machine configuration could not be analyzed.",
-        )
-      }
+      machineCount++
+      const machine = extractMachine(node, document)
+      if (machine) machines.push(machine)
     }
 
     ts.forEachChild(node, visitNode)
   }
 
   visitNode(sourceFile)
-  return { machines, diagnostics }
+  return { machines, diagnostics, machineCount }
 }
 
 const assertSourceLimits = (sourceDocuments: XStateSourceDocument[]) => {
@@ -349,7 +356,11 @@ export const extractMachineTopologies = (
       compareText(leftMachine.key, rightMachine.key),
     )
 
-  if (machines.length > XSTATE_DIFF_LIMITS.maximumMachines)
+  const machineCount = extractedDocuments.reduce(
+    (count, document) => count + document.machineCount,
+    0,
+  )
+  if (machineCount > XSTATE_DIFF_LIMITS.maximumMachines)
     throw new XStateAnalysisLimitError(
       `Analysis exceeds ${XSTATE_DIFF_LIMITS.maximumMachines} machines.`,
     )

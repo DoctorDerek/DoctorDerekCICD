@@ -106,7 +106,7 @@ describe("readGitMachineComparison", () => {
   )
 
   it(
-    "sorts non-machine TypeScript changes without claiming an implementation diff",
+    "distinguishes ordinary TypeScript changes from a machine without a stable identity",
     () => {
       const repositoryDirectory = initializeRepository()
       const firstPath = path.join(repositoryDirectory, "zeta.ts")
@@ -128,6 +128,17 @@ describe("readGitMachineComparison", () => {
       expect(comparison.implementationChanged).toBe(false)
       expect(comparison.baseTopology.machines).toEqual([])
       expect(comparison.headTopology.machines).toEqual([])
+
+      fs.writeFileSync(firstPath, "void createMachine({})")
+      const anonymous = readGitMachineComparison({
+        baseRef: headSha,
+        headRef: commitAll(repositoryDirectory, "anonymous machine"),
+        repositoryDirectory,
+      })
+      expect(anonymous.implementationChanged).toBe(true)
+      expect(anonymous.headTopology.diagnostics).toMatchObject([
+        { code: "unresolved-machine-identity" },
+      ])
     },
     GIT_INTEGRATION_TEST_TIMEOUT_MS,
   )
@@ -187,15 +198,18 @@ describe("readGitMachineComparison", () => {
       "xstate-diff-artifacts",
     )
     const machinePath = path.join(repositoryDirectory, "machine.ts")
+    const factory =
+      "function prepare<T>() { return setup({}).createMachine({on: {READY: {}}}) }"
     fs.writeFileSync(
       machinePath,
-      `const machine = createMachine({ id: "machine", states: { ready: {} } })`,
+      `${factory}
+       const machine = createMachine({ id: "machine", states: { ready: {} } })`,
     )
     const baseSha = commitAll(repositoryDirectory, "base")
-    fs.writeFileSync(
-      machinePath,
-      `const machine = createMachine({ id: "machine", states: { ready: {}, done: { type: "final" } } })`,
-    )
+    const headSource = `void createMachine({})
+       ${factory}
+       const machine = createMachine({ id: "machine", states: { ready: {}, done: { type: "final" } } })`
+    fs.writeFileSync(machinePath, headSource)
     const headSha = commitAll(repositoryDirectory, "head")
     const comparison = readGitMachineComparison({
       baseRef: baseSha,
@@ -233,6 +247,23 @@ describe("readGitMachineComparison", () => {
       path.join(outputDirectory, "comment.md"),
       "utf8",
     )
+    expect(topologyDiff.machines.map(({ id }) => id)).toEqual(["machine"])
+    expect(topologyDiff.diagnostics).toMatchObject([
+      { code: "unresolved-machine-identity" },
+    ])
+    const accessibleText = fs.readFileSync(
+      path.join(outputDirectory, "accessible-changes.md"),
+      "utf8",
+    )
+    const { filePath, line, column } = topologyDiff.diagnostics[0].location
+    expect(filePath).toBe(path.basename(machinePath))
+    expect(headSource.split("\n")[line - 1].slice(column - 1)).toBe(
+      "createMachine({})",
+    )
+    for (const report of [comment, accessibleText]) {
+      expect(report).toContain("Comparison incomplete")
+      expect(report).toContain(`${filePath}:${line}:${column}`)
+    }
     expect(comment).toContain("1 state added")
     expect(comment).toContain(`${runUrl}#artifacts`)
   })

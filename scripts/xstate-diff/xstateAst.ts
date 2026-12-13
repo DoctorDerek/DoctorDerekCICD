@@ -106,32 +106,57 @@ export const readStaticPropertyText = (
   propertyName: string,
 ) => {
   const property = getPropertyAssignment(objectLiteral, propertyName)
-  return property ? getStaticText(property.initializer) : undefined
+  return property
+    ? getStaticText(unwrapExpression(property.initializer))
+    : undefined
 }
 
-export const unwrapExpression = (expression: ts.Expression): ts.Expression => {
-  if (
-    ts.isAsExpression(expression) ||
-    ts.isSatisfiesExpression(expression) ||
-    ts.isParenthesizedExpression(expression) ||
-    ts.isTypeAssertionExpression(expression)
-  )
-    return unwrapExpression(expression.expression)
+const isTransparentWrapper = (node: ts.Node) =>
+  ts.isAsExpression(node) ||
+  ts.isSatisfiesExpression(node) ||
+  ts.isParenthesizedExpression(node) ||
+  ts.isTypeAssertionExpression(node) ||
+  ts.isNonNullExpression(node)
 
-  return expression
+export const unwrapExpression = (expression: ts.Expression): ts.Expression =>
+  isTransparentWrapper(expression)
+    ? unwrapExpression(expression.expression)
+    : expression
+
+const getPropertyOwnerName = (
+  property: ts.PropertyAssignment | ts.MethodDeclaration,
+): string | undefined => {
+  if (!ts.isObjectLiteralExpression(property.parent)) return undefined
+  const name = getPropertyName(property.name)
+  const owner = getMachineSourceName(property.parent)
+  if (!owner || !name) return undefined
+  return name.includes(".")
+    ? `${owner}[${JSON.stringify(name)}]`
+    : `${owner}.${name}`
 }
 
-export const getMachineVariableName = (callExpression: ts.CallExpression) => {
-  let currentNode: ts.Node | undefined = callExpression
+export const getMachineSourceName = (
+  value: ts.Expression,
+): string | undefined => {
+  const parent = value.parent
+  if (isTransparentWrapper(parent) && parent.expression === value)
+    return getMachineSourceName(parent)
+  if (ts.isVariableDeclaration(parent) && parent.initializer === value)
+    return ts.isIdentifier(parent.name) ? parent.name.text : undefined
+  if (ts.isExportAssignment(parent) && !parent.isExportEquals) return "default"
+  if (ts.isPropertyAssignment(parent) && parent.initializer === value)
+    return getPropertyOwnerName(parent)
+  if (ts.isArrowFunction(parent) && parent.body === value)
+    return getMachineSourceName(parent)
+  if (!ts.isReturnStatement(parent)) return undefined
 
-  while (currentNode) {
-    if (ts.isVariableDeclaration(currentNode) && currentNode.name)
-      return currentNode.name.getText()
-
-    currentNode = currentNode.parent
-  }
-
-  return `machineAtLine${callExpression.getSourceFile().getLineAndCharacterOfPosition(callExpression.getStart()).line + 1}`
+  const factory = ts.findAncestor(parent, ts.isFunctionLike)
+  if (!factory) return undefined
+  if (ts.isFunctionDeclaration(factory)) return factory.name?.text
+  if (ts.isMethodDeclaration(factory)) return getPropertyOwnerName(factory)
+  if (ts.isFunctionExpression(factory) || ts.isArrowFunction(factory))
+    return factory.name?.text ?? getMachineSourceName(factory)
+  return undefined
 }
 
 export const isMachineFactoryCall = (callExpression: ts.CallExpression) => {

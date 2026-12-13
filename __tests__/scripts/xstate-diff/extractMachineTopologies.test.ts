@@ -248,12 +248,87 @@ describe("extractMachineTopologies", () => {
     ])
   })
 
+  it.each([
+    [
+      "const machine = (createMachine({}) as object) satisfies object",
+      "machine",
+    ],
+    ["export default createMachine({})", "default"],
+    ["const factory = () => (createMachine({})!)", "factory"],
+    ["const factory = function () { return createMachine({}) }", "factory"],
+    [
+      "const outer = function factory() { return createMachine({}) }",
+      "factory",
+    ],
+    [
+      "export function make<T>() { return setup({}).createMachine({}) }",
+      "make",
+    ],
+    ["const group = { make() { return createMachine({}) } }", "group.make"],
+    ["const group = { make: () => createMachine({}) }", "group.make"],
+    [
+      "function make() { return createMachine({ id: 'fixed' as const }) }",
+      "fixed",
+    ],
+  ])("derives the machine identity from %s", (source, identity) => {
+    const { machines, diagnostics } = extractFixture(source)
+    expect(diagnostics).toEqual([])
+    expect(machines.map((machine) => machine.id)).toEqual([identity])
+  })
+
+  it("distinguishes static property paths and resolves targets relative to the entire root name", () => {
+    const { machines, diagnostics } = extractFixture(`
+      const group = {
+        inner: { recovery: createMachine({ on: { READY: "done" }, states: { done: {} } }) },
+        "inner.recovery": createMachine({}),
+      }
+    `)
+    expect(diagnostics).toEqual([])
+    expect(machines.map((machine) => machine.id)).toEqual(
+      expect.arrayContaining([
+        "group.inner.recovery",
+        'group["inner.recovery"]',
+      ]),
+    )
+    expect(machines.flatMap((machine) => machine.transitions)).toMatchObject([
+      {
+        sourceId: "group.inner.recovery",
+        targetId: "group.inner.recovery.done",
+      },
+    ])
+  })
+
+  it.each([
+    "const result = consume(createMachine({}))",
+    "function outer() { return run(() => { return createMachine({}) }) }",
+    "const mapping = { [dynamic]: createMachine({}) }",
+    "const { initialState } = createMachine({})",
+    "class Registry { make() { return createMachine({}) } }",
+    "const lazy = { get value() { return createMachine({}) } }",
+    "return createMachine({})",
+    "void createMachine({})",
+  ])("does not infer ownership for %s", (source) => {
+    const { machines, diagnostics } = extractFixture(source)
+    expect(machines).toEqual([])
+    expect(diagnostics).toMatchObject([{ code: "unresolved-machine-identity" }])
+  })
+
+  it("counts unidentified calls toward the machine limit", () => {
+    expect(() =>
+      extractFixture(
+        "void createMachine({});".repeat(
+          XSTATE_DIFF_LIMITS.maximumMachines + 1,
+        ),
+      ),
+    ).toThrow(XStateAnalysisLimitError)
+  })
+
   it("unwraps TypeScript syntax and preserves named guard identities", () => {
     const { machines, diagnostics } = extractMachineTopologies([
       {
         filePath: "machines/wrappedMachine.tsx",
         sourceText: `
-          void createMachine(
+          const checkoutMachine = createMachine(
             ({
               initial: "ready",
               states: {
@@ -280,8 +355,8 @@ describe("extractMachineTopologies", () => {
     expect(diagnostics).toEqual([])
     expect(machines).toHaveLength(1)
     expect(machines[0]).toMatchObject({
-      id: "machineAtLine2",
-      variableName: "machineAtLine2",
+      id: "checkoutMachine",
+      variableName: "checkoutMachine",
       filePath: "machines/wrappedMachine.tsx",
     })
     expect(machines[0]?.transitions).toEqual(

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import path from "node:path"
 import { extractMachineTopologies } from "@/scripts/xstate-diff/extractMachineTopologies"
 import {
+  UNRESOLVED_MACHINE_IDENTITY,
   XSTATE_DIFF_LIMITS,
   XStateAnalysisLimitError,
   type XStateSourceDocument,
@@ -136,7 +137,10 @@ export const readGitMachineComparison = ({
     changedSourceFiles,
     baseTopology,
     headTopology,
-    implementationChanged:
-      baseTopology.machines.length > 0 || headTopology.machines.length > 0,
+    implementationChanged: [baseTopology, headTopology].some(
+      ({ machines, diagnostics }) =>
+        machines.length > 0 ||
+        diagnostics.some(({ code }) => code === UNRESOLVED_MACHINE_IDENTITY),
+    ),
   }
 }

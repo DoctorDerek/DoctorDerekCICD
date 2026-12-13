@@ -450,7 +450,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: DoctorDerek/DoctorDerekCICD
-          ref: a19fc04f91aca19c0a550d6643b92366bafb481e
+          ref: cca680e56d511347760dc60f1eead3d33df8d68a
           path: .portfolio-ci
           persist-credentials: false
 

@@ -21,6 +21,8 @@ export type XStateSourceLocation = {
   column: number
 }
 
+export const UNRESOLVED_MACHINE_IDENTITY = "unresolved-machine-identity"
+
 export type XStateDiagnostic = {
   code: string
   message: string
@@ -60,6 +62,7 @@ export type XStateMachineTopology = {
   id: string
   variableName: string
   filePath: string
+  location: XStateSourceLocation
   nodes: XStateStateNode[]
   transitions: XStateTransition[]
   diagnostics: XStateDiagnostic[]

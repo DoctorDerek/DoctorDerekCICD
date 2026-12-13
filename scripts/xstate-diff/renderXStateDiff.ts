@@ -1,4 +1,5 @@
 import {
+  UNRESOLVED_MACHINE_IDENTITY,
   XSTATE_DIFF_LIMITS,
   XStateAnalysisLimitError,
   type XStateChangeType,
@@ -34,6 +35,8 @@ type FocusedMachineGraph = {
 const COMMENT_MARKER = "<!-- xstate-v5-change-map -->"
 const COMMENT_HEADER = "### 🗺️ XState v5 State Machine Diff Visualization"
 const NO_TOPOLOGY_CHANGES = "No XState state-machine topology changes detected."
+const INCOMPLETE_COMPARISON =
+  "Comparison incomplete. Some machines could not be identified uniquely. Only confirmed changes are shown."
 
 const compareText = (leftValue: string, rightValue: string) =>
   leftValue.localeCompare(rightValue, "en")
@@ -400,15 +403,23 @@ export const renderXStateDiff = ({
   const comparison = `Base \`${baseSha.slice(0, 12)}\` → Head \`${headSha.slice(0, 12)}\``
   const footer = `[Download canonical graphs, structured diff, Mermaid, and diagnostics](${artifactsUrl})`
 
+  const diagnostics = renderDiagnostics(topologyDiff)
+  const incomplete = topologyDiff.diagnostics.some(
+    (diagnostic) => diagnostic.code === UNRESOLVED_MACHINE_IDENTITY,
+  )
+  const heading = `${COMMENT_MARKER}\n${COMMENT_HEADER}\n\n**Architecture visualization**\n\n${comparison}\n\n`
+
   if (topologyDiff.machines.length === 0) {
-    const implementationNote = topologyDiff.implementationChanged
-      ? "\n\nXState implementation code changed, but the canonical topology did not."
-      : ""
-    const comment = `${COMMENT_MARKER}\n${COMMENT_HEADER}\n\n**Architecture visualization**\n\n${comparison}\n\n${NO_TOPOLOGY_CHANGES}${implementationNote}${renderDiagnostics(topologyDiff)}\n\n${footer}`
+    const result = incomplete ? INCOMPLETE_COMPARISON : NO_TOPOLOGY_CHANGES
+    const implementationNote =
+      !incomplete && topologyDiff.implementationChanged
+        ? "\n\nXState implementation code changed, but the canonical topology did not."
+        : ""
+    const comment = `${heading}${result}${implementationNote}${diagnostics}\n\n${footer}`
 
     assertCommentWithinLimit(comment)
 
-    return { comment, mermaid: "", accessibleText: NO_TOPOLOGY_CHANGES }
+    return { comment, mermaid: "", accessibleText: result + diagnostics }
   }
 
   const renderedMachines = topologyDiff.machines.map((machineDiff) => {
@@ -429,7 +440,8 @@ export const renderXStateDiff = ({
   const machineNames = topologyDiff.machines
     .map((machineDiff) => `\`${sanitizeMarkdownText(machineDiff.id)}\``)
     .join(", ")
-  const comment = `${COMMENT_MARKER}\n${COMMENT_HEADER}\n\n**Architecture visualization**\n\n${comparison}\n\nMachines: ${machineNames}\n\n**${formatSummary(topologyDiff)}**\n\n${renderedMachines.map(({ section }) => section).join("\n\n")}${renderDiagnostics(topologyDiff)}\n\n${footer}`
+  const notice = incomplete ? `${INCOMPLETE_COMPARISON}\n\n` : ""
+  const comment = `${heading}${notice}Machines: ${machineNames}\n\n**${formatSummary(topologyDiff)}**\n\n${renderedMachines.map(({ section }) => section).join("\n\n")}${diagnostics}\n\n${footer}`
 
   assertCommentWithinLimit(comment)
 
@@ -438,8 +450,9 @@ export const renderXStateDiff = ({
     mermaid: renderedMachines
       .map(({ machineMermaid }) => machineMermaid)
       .join("\n\n"),
-    accessibleText: renderedMachines
-      .map(({ accessibleText }) => accessibleText)
-      .join("\n"),
+    accessibleText:
+      notice +
+      renderedMachines.map(({ accessibleText }) => accessibleText).join("\n") +
+      diagnostics,
   }
 }
