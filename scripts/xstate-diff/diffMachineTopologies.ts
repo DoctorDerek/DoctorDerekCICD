@@ -1,5 +1,7 @@
 import {
+  UNRESOLVED_MACHINE_IDENTITY,
   type XStateChangeType,
+  type XStateDiagnostic,
   type XStateDiffSummary,
   type XStateMachineDiff,
   type XStateMachineTopology,
@@ -331,31 +333,59 @@ const createSummary = (machines: XStateMachineDiff[]): XStateDiffSummary => {
 const hasMachineChanges = (machineDiff: XStateMachineDiff) =>
   machineDiff.nodeChanges.length > 0 || machineDiff.transitionChanges.length > 0
 
+const groupMachines = (
+  topology: XStateTopologyCollection,
+  revision: "Base" | "Head",
+  diagnostics: XStateDiagnostic[],
+) => {
+  const byKey = Map.groupBy(topology.machines, (machine) => machine.key)
+  const unidentifiedFiles = new Set<string>()
+  for (const diagnostic of topology.diagnostics) {
+    if (diagnostic.code === UNRESOLVED_MACHINE_IDENTITY) {
+      unidentifiedFiles.add(diagnostic.location.filePath)
+      diagnostics.push({
+        ...diagnostic,
+        message: `${revision} — ${diagnostic.message}`,
+      })
+    } else diagnostics.push(diagnostic)
+  }
+  for (const machines of byKey.values()) {
+    if (machines.length === 1) continue
+    for (const machine of machines)
+      diagnostics.push({
+        code: UNRESOLVED_MACHINE_IDENTITY,
+        message: `${revision} — Multiple machines share ${JSON.stringify(machine.id)} in this file. Their changes could not be compared.`,
+        location: machine.location,
+      })
+  }
+  return { byKey, unidentifiedFiles }
+}
+
 export const diffMachineTopologies = (
   baseTopology: XStateTopologyCollection,
   headTopology: XStateTopologyCollection,
   { implementationChanged = false }: DiffMachineTopologiesOptions = {},
 ): XStateTopologyDiff => {
-  const baseMachinesByKey = new Map(
-    baseTopology.machines.map((machine) => [machine.key, machine]),
-  )
-  const headMachinesByKey = new Map(
-    headTopology.machines.map((machine) => [machine.key, machine]),
-  )
+  const diagnostics: XStateDiagnostic[] = []
+  const base = groupMachines(baseTopology, "Base", diagnostics)
+  const head = groupMachines(headTopology, "Head", diagnostics)
   const machineDiffs: XStateMachineDiff[] = []
+  const keys = new Set([...base.byKey.keys(), ...head.byKey.keys()])
 
-  for (const [machineKey, baseMachine] of baseMachinesByKey) {
-    const headMachine = headMachinesByKey.get(machineKey)
-    machineDiffs.push(
-      headMachine
-        ? diffMatchedMachine(baseMachine, headMachine)
-        : createWholeMachineChanges(baseMachine, "removed"),
-    )
-  }
+  for (const key of keys) {
+    const before = base.byKey.get(key) ?? []
+    const after = head.byKey.get(key) ?? []
+    if (before.length > 1 || after.length > 1) continue
 
-  for (const [machineKey, headMachine] of headMachinesByKey)
-    if (!baseMachinesByKey.has(machineKey))
+    const [baseMachine] = before
+    const [headMachine] = after
+    if (baseMachine && headMachine)
+      machineDiffs.push(diffMatchedMachine(baseMachine, headMachine))
+    else if (baseMachine && !head.unidentifiedFiles.has(baseMachine.filePath))
+      machineDiffs.push(createWholeMachineChanges(baseMachine, "removed"))
+    else if (headMachine && !base.unidentifiedFiles.has(headMachine.filePath))
       machineDiffs.push(createWholeMachineChanges(headMachine, "added"))
+  }
 
   const changedMachines = machineDiffs
     .filter(hasMachineChanges)
@@ -366,10 +396,7 @@ export const diffMachineTopologies = (
   return {
     machines: changedMachines,
     summary: createSummary(changedMachines),
-    diagnostics: [
-      ...baseTopology.diagnostics,
-      ...headTopology.diagnostics,
-    ].sort(
+    diagnostics: diagnostics.sort(
       (leftDiagnostic, rightDiagnostic) =>
         compareText(
           leftDiagnostic.location.filePath,
