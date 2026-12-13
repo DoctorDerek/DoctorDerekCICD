@@ -43,6 +43,124 @@ const createTopology = (
 })
 
 describe("diffMachineTopologies", () => {
+  it("ignores movement and implementation edits in a generic factory but tracks the edited event", () => {
+    const factory = `export function prepare<Asset>() {
+      return setup({}).createMachine({
+        on: { SETTLED: { actions: "record" }, REQUESTED: {}, RELEASED: {} },
+      })
+    }`
+    const moved =
+      "\nconst helper = true\n" + factory.replace("record", "recover")
+    const base = extractFixture(factory)
+    const head = extractFixture(moved)
+    expect(head.machines[0].location.line).toBeGreaterThan(
+      base.machines[0].location.line,
+    )
+    expect(diffMachineTopologies(base, head)).toMatchObject({
+      machines: [],
+      diagnostics: [],
+    })
+
+    const changed = extractFixture(moved.replace("RELEASED", "DROPPED"))
+    const diff = diffMachineTopologies(base, changed)
+    expect(diff.machines).toMatchObject([
+      {
+        id: "prepare",
+        nodeChanges: [],
+        transitionChanges: [
+          {
+            changeType: "modified",
+            changedFields: ["event"],
+            before: { event: "RELEASED" },
+            after: { event: "DROPPED" },
+          },
+        ],
+      },
+    ])
+    expect(diff.summary.transitionsModified).toBe(1)
+  })
+
+  it("preserves a real redirect and guard edit across a factory move", () => {
+    const source = `const prepare = () => createMachine({
+      states: {
+        ready: { on: { GO: { target: "busy", guard: "allowed" } } },
+        busy: {},
+        done: {},
+      },
+    })`
+    const moved =
+      "\n" + source.replace('"busy"', '"done"').replace("allowed", "verified")
+    const diff = diffMachineTopologies(
+      extractFixture(source),
+      extractFixture(moved),
+    )
+    expect(diff.diagnostics).toEqual([])
+    expect(diff.summary).toMatchObject({
+      statesAdded: 0,
+      statesRemoved: 0,
+      transitionsModified: 1,
+      transitionsRedirected: 1,
+      guardsChanged: 1,
+    })
+  })
+
+  it("keeps an edit to the first property visible when sibling declarations reorder", () => {
+    const first = "start: createMachine({on: {START: {}}})"
+    const second = "finish: createMachine({on: {FINISH: {}}})"
+    const base = extractFixture(`const game = { ${first}, ${second} }`)
+    const head = extractFixture(
+      `const game = { ${second}, ${first.replace("START", "RUN")} }`,
+    )
+    const diff = diffMachineTopologies(base, head)
+    expect(diff.diagnostics).toEqual([])
+    expect(diff.machines).toMatchObject([
+      { id: "game.start", transitionChanges: [{ changedFields: ["event"] }] },
+    ])
+  })
+
+  it.each(["base", "head", "both"])(
+    "reports duplicate identities in %s without losing independent changes",
+    (side) => {
+      const first = 'createMachine({ id: "conflict", on: { START: {} } });'
+      const second = 'createMachine({ id: "conflict", on: { FINISH: {} } });'
+      const base = extractFixture(`
+      ${first}${side === "head" ? "" : second}
+      const other = createMachine({ on: { NEXT: {} } })
+    `)
+      const head = extractFixture(`
+      ${first.replace("START", "RUN")}${side === "base" ? "" : second}
+      const other = createMachine({ on: { DONE: {} } })
+    `)
+      const diff = diffMachineTopologies(base, head)
+      expect(diff.machines).toMatchObject([
+        { id: "other", transitionChanges: [{ changedFields: ["event"] }] },
+      ])
+      expect(diff.diagnostics).toHaveLength(side === "both" ? 4 : 2)
+      for (const diagnostic of diff.diagnostics) {
+        expect(diagnostic.message).toContain('"conflict"')
+        if (side !== "both")
+          expect(diagnostic.message.toLowerCase()).toContain(side)
+      }
+      expect(
+        new Set(diff.diagnostics.map(({ location }) => location.column)).size,
+      ).toBeGreaterThan(1)
+    },
+  )
+
+  it("does not invent a deletion or addition when the opposite revision loses its only name", () => {
+    const named = extractFixture("const game = createMachine({})")
+    const unnamed = extractFixture("void createMachine({})")
+    for (const diff of [
+      diffMachineTopologies(named, unnamed),
+      diffMachineTopologies(unnamed, named),
+    ]) {
+      expect(diff.machines).toEqual([])
+      expect(diff.diagnostics).toMatchObject([
+        { code: "unresolved-machine-identity" },
+      ])
+    }
+  })
+
   it("classifies an inserted confirmation state, redirect, and guarded transition", () => {
     const baseTopology = extractFixture(`
       const recoveryMachine = createMachine({
