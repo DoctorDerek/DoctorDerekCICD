@@ -33,6 +33,7 @@ const createTopology = (
       id: "machine",
       variableName: "machine",
       filePath: "machine.ts",
+      location: { filePath: "machine.ts", line: 1, column: 1 },
       nodes: [],
       transitions,
       diagnostics: [],

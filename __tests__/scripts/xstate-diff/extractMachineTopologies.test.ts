@@ -253,7 +253,7 @@ describe("extractMachineTopologies", () => {
       {
         filePath: "machines/wrappedMachine.tsx",
         sourceText: `
-          void createMachine(
+          const checkoutMachine = createMachine(
             ({
               initial: "ready",
               states: {
@@ -280,8 +280,8 @@ describe("extractMachineTopologies", () => {
     expect(diagnostics).toEqual([])
     expect(machines).toHaveLength(1)
     expect(machines[0]).toMatchObject({
-      id: "machineAtLine2",
-      variableName: "machineAtLine2",
+      id: "checkoutMachine",
+      variableName: "checkoutMachine",
       filePath: "machines/wrappedMachine.tsx",
     })
     expect(machines[0]?.transitions).toEqual(
