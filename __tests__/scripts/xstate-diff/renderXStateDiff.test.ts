@@ -38,6 +38,56 @@ const renderComparison = (
   })
 
 describe("renderXStateDiff", () => {
+  it("reports both same-line calls instead of silently losing an event edit", () => {
+    const source =
+      "createMachine({on: {START: {}}}); createMachine({on: {FINISH: {}}})"
+    const base = extractFixture(source)
+    const head = extractFixture(source.replace("START", "RUN"))
+    const rendered = renderComparison(base, head)
+    expect(rendered.mermaid).toBe("")
+    for (const report of [rendered.comment, rendered.accessibleText]) {
+      expect(report).toContain("Comparison incomplete")
+      expect(report).not.toContain("No XState")
+      expect(report).not.toContain("canonical topology did not")
+      expect(report).toContain("Base — No static ID")
+      expect(report).toContain("Head — No static ID")
+      for (const { location } of head.diagnostics)
+        expect(report).toContain(
+          `${location.filePath}:${location.line}:${location.column}`,
+        )
+    }
+    expect(head.diagnostics).toHaveLength(2)
+    expect(head.diagnostics[0].location.column).not.toBe(
+      head.diagnostics[1].location.column,
+    )
+  })
+
+  it("announces incomplete coverage alongside a confirmed change and escapes duplicate names", () => {
+    const source = `
+      function choose() {
+        if (preferred) return createMachine({})
+        return createMachine({})
+      }
+      createMachine({ id: "<shared>" })
+      createMachine({ id: "<shared>" })
+      const other = createMachine({ on: { NEXT: {} } })
+    `
+    const rendered = renderComparison(
+      extractFixture(source),
+      extractFixture(source.replace("NEXT", "DONE")),
+    )
+    for (const report of [rendered.comment, rendered.accessibleText]) {
+      expect(report).toContain("Comparison incomplete")
+      expect(report).toContain("Multiple machines share")
+      expect(report).toContain('"choose"')
+      expect(report).toContain("‹shared›")
+      expect(report).not.toContain("<shared>")
+      expect(report).toContain("DONE")
+    }
+    expect(rendered.mermaid).toContain("DONE")
+    expect(rendered.mermaid).not.toContain("choose")
+  })
+
   it("renders a focused, symbol-coded Mermaid graph with accessible text parity", () => {
     const baseTopology = extractFixture(`
       const recoveryMachine = createMachine({
