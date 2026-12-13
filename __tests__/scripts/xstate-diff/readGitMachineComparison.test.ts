@@ -106,7 +106,7 @@ describe("readGitMachineComparison", () => {
   )
 
   it(
-    "sorts non-machine TypeScript changes without claiming an implementation diff",
+    "distinguishes ordinary TypeScript changes from a machine without a stable identity",
     () => {
       const repositoryDirectory = initializeRepository()
       const firstPath = path.join(repositoryDirectory, "zeta.ts")
@@ -128,6 +128,17 @@ describe("readGitMachineComparison", () => {
       expect(comparison.implementationChanged).toBe(false)
       expect(comparison.baseTopology.machines).toEqual([])
       expect(comparison.headTopology.machines).toEqual([])
+
+      fs.writeFileSync(firstPath, "void createMachine({})")
+      const anonymous = readGitMachineComparison({
+        baseRef: headSha,
+        headRef: commitAll(repositoryDirectory, "anonymous machine"),
+        repositoryDirectory,
+      })
+      expect(anonymous.implementationChanged).toBe(true)
+      expect(anonymous.headTopology.diagnostics).toMatchObject([
+        { code: "unresolved-machine-identity" },
+      ])
     },
     GIT_INTEGRATION_TEST_TIMEOUT_MS,
   )
