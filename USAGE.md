@@ -16,6 +16,7 @@ The shared implementation was merged in [DoctorDerekCICD PR #2](https://github.c
 | Shared Playwright identity renewal and fixture dependency                                                   | `c6f1ae0f8f8f20f28475890b0eb85de581e0cb1a` |
 | Shared TypeScript lint coverage helper                                                                      | `a0f8ec00163df9c276c5bf75d4801fa8b2ed82b9` |
 | Quality workflow with TypeScript lint coverage                                                              | `28018031ea1409487e9919b0c62dd58602a3e649` |
+| Lighthouse workflow with unaffected project detection                                                       | `aaad95bfc58b4af8b6477cff726153e8e885f857` |
 
 The first four commits record the initial integration. The Playwright contract below replaces that revision's full-command input; the current Playwright examples pin the implementation of the new contract. The quality examples include the TypeScript lint coverage guard. Existing consumers stay on their selected immutable revision until they explicitly adopt a reviewed update. The workflows pin their shared helper checkout; consumers do not need a separate helper-version input. Retain the full workflow SHA in each caller.
 
@@ -237,7 +238,11 @@ Review any other caller's command before updating its pin. Callers currently rel
 
 ### Production Lighthouse
 
-The workflow waits for the matching `main` deployment, measures `production-url` five times, and publishes the median-Performance report and score JSON through GitHub Pages. It does not run on PRs. Measurement uses the shared tooling’s frozen lockfile without installing the application or decrypting its assets.
+The workflow waits for Vercel's Production deployment for the exact `main` commit. After a successful deployment with a trusted URL, it measures `production-url` five times and publishes the median-Performance report and score JSON through GitHub Pages. It does not run on PRs. Measurement uses the shared tooling’s frozen lockfile without installing the application or decrypting its assets.
+
+Vercel can [skip an unaffected web project](https://vercel.com/docs/monorepos#skipping-unaffected-projects), for example when only native tests change. If `vercel[bot]` marks its matching Production deployment `inactive` with the exact description `Skipped - Not affected`, the workflow explains the skip in the run summary and succeeds without installing tools, measuring, uploading artifacts or publishing to Pages. The existing report remains available for the last measured revision.
+
+Deployment failures and errors still fail immediately. Other inactive statuses and pending deployments keep the existing 15-minute wait limit. A green Vercel commit check alone never authorizes a measurement.
 
 Preserve the existing retention and cancellation behavior. The workflows retain ordinary coverage, Playwright, XState, and complete Lighthouse artifacts for 14 days.
 
