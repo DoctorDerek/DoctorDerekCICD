@@ -17,6 +17,6 @@ concurrency:
 
 jobs:
   lighthouse:
-    uses: DoctorDerek/DoctorDerekCICD/.github/workflows/lighthouse.yml@93e29ba0fcf1d35d8ff0040002816c36d763d966
+    uses: DoctorDerek/DoctorDerekCICD/.github/workflows/lighthouse.yml@aaad95bfc58b4af8b6477cff726153e8e885f857
     with:
       production-url: https://www.mapachess.com/
