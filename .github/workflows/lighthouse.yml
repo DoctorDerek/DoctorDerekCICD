@@ -15,8 +15,11 @@ jobs:
     permissions:
       contents: read
       deployments: read
+    outputs:
+      pages-artifact: ${{ steps.pages-artifact.outcome }}
     steps:
       - name: Wait for Matching Vercel Production Deployment
+        id: production
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           retries: 3
@@ -58,6 +61,18 @@ jobs:
                   });
                 const latestStatus = statuses[0];
 
+                if (
+                  latestStatus?.state === "inactive" &&
+                  latestStatus.creator?.login === vercelDeploymentCreator &&
+                  latestStatus.environment === productionEnvironment &&
+                  latestStatus.description === "Skipped - Not affected"
+                ) {
+                  const message = "Lighthouse skipped. Vercel marked the web project unaffected by this commit. The last published report is unchanged.";
+                  core.info(message);
+                  await core.summary.addRaw(message).write();
+                  return;
+                }
+
                 if (latestStatus?.state === "success") {
                   const deploymentUrl = new URL(
                     latestStatus.environment_url ?? latestStatus.target_url,
@@ -75,6 +90,7 @@ jobs:
                   core.info(
                     `Vercel Production deployment ${matchingDeployment.id} is ready at ${deploymentUrl}; measuring the canonical Production URL.`,
                   );
+                  core.setOutput("ready", "true");
                   return;
                 }
 
@@ -101,6 +117,7 @@ jobs:
             );
 
       - name: Checkout Shared Reporting Source
+        if: &production-ready steps.production.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: DoctorDerek/DoctorDerekCICD
@@ -109,11 +126,13 @@ jobs:
           persist-credentials: false
 
       - name: Setup pnpm
+        if: *production-ready
         uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
         with:
           package_json_file: .portfolio-ci/package.json
 
       - name: Setup Shared Reporting Node
+        if: *production-ready
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .portfolio-ci/.node-version
@@ -121,20 +140,24 @@ jobs:
           cache-dependency-path: .portfolio-ci/pnpm-lock.yaml
 
       - name: Install Shared Reporting Dependencies
+        if: *production-ready
         run: pnpm --dir .portfolio-ci install --frozen-lockfile --ignore-scripts
 
       - name: Run Mobile Web Lighthouse Measurements
+        if: *production-ready
         run: node .portfolio-ci/scripts/runTypeScript.mjs scripts/lighthouse/collectLighthouseReports.cli.ts
         env:
           LIGHTHOUSE_TARGET_URL: ${{ inputs.production-url }}
 
       - name: Prepare Median-Performance Lighthouse Report
+        if: *production-ready
         run: node .portfolio-ci/scripts/runTypeScript.mjs scripts/lighthouse/prepareLighthouseReports.cli.ts
         env:
           LIGHTHOUSE_RESULTS_DIRECTORY: lighthouse-results
           LIGHTHOUSE_PUBLISHED_DIRECTORY: lighthouse-pages
 
       - name: Upload Complete Lighthouse Reports
+        if: *production-ready
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mobile-web-lighthouse-reports
@@ -143,6 +166,8 @@ jobs:
           retention-days: 14
 
       - name: Upload GitHub Pages Artifact
+        id: pages-artifact
+        if: *production-ready
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: lighthouse-pages/
@@ -150,6 +175,7 @@ jobs:
   deploy:
     name: Publish Mobile Web Lighthouse
     needs: measure
+    if: needs.measure.outputs.pages-artifact == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
