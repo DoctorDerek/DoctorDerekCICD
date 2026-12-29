@@ -7,6 +7,10 @@
     "./tsconfig/bundler.json": "./configs/typescript/bundler.json",
     "./tsconfig/application.json": "./configs/typescript/application.json",
     "./tsconfig/strict.json": "./configs/typescript/strict.json",
+    "./prettier/application": {
+      "types": "./configs/prettier/application.d.mts",
+      "default": "./configs/prettier/application.mjs"
+    },
     "./playwright": {
       "types": "./scripts/playwright/createPreviewTest.ts",
       "default": "./scripts/playwright/createPreviewTest.mjs"
@@ -23,12 +27,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ianvs/prettier-plugin-sort-imports": "^4",
     "@types/http-cache-semantics": "^4",
     "http-cache-semantics": "^4",
-    "jiti": "^2"
+    "jiti": "^2",
+    "prettier-plugin-tailwindcss": "^0.8.1"
   },
   "peerDependencies": {
-    "@playwright/test": "^1"
+    "@playwright/test": "^1",
+    "eslint": "^9 || ^10",
+    "prettier": "^3"
   },
   "devDependencies": {
     "@playwright/test": "^1",
