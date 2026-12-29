@@ -20,7 +20,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       autoAttachSubprocess: true,
-      include: ["scripts/**/*.ts", "scripts/**/*.mjs"],
+      include: [
+        "scripts/**/*.ts",
+        "scripts/**/*.mjs",
+        "configs/eslint/*.ts",
+        "configs/eslint/*.mjs",
+        "configs/prettier/*.mjs",
+      ],
       reporter: ["text", "lcov"],
       reportOnFailure: true,
     },

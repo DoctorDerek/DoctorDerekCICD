@@ -11,12 +11,10 @@ export default function webComponentStyling({
   files,
   allowedStylesheet,
 }: WebComponentStylingOptions) {
-  if (
-    !files.length ||
-    files.some(
-      (pattern) => !pattern.trim() || pattern.trimStart().startsWith("!"),
-    )
-  ) {
+  const invalidPattern = files.some(
+    (pattern) => !pattern.trim() || pattern.trimStart().startsWith("!"),
+  )
+  if (!files.length || invalidPattern) {
     throw new TypeError("Provide positive file patterns for web components.")
   }
   if (!/^(?:\.|@)\/[\w./-]+\.css$/.test(allowedStylesheet)) {
