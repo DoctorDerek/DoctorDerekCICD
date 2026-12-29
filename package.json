@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
+    "./tsconfig/bundler.json": "./configs/typescript/bundler.json",
+    "./tsconfig/application.json": "./configs/typescript/application.json",
+    "./tsconfig/strict.json": "./configs/typescript/strict.json",
     "./playwright": {
       "types": "./scripts/playwright/createPreviewTest.ts",
       "default": "./scripts/playwright/createPreviewTest.mjs"
