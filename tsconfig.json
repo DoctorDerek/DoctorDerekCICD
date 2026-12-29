@@ -4,6 +4,8 @@
     "paths": { "@/*": ["./*"] }
   },
   "include": [
+    "configs/**/*.ts",
+    "configs/**/*.d.mts",
     "scripts/**/*.ts",
     "__tests__/**/*.ts",
     "vitest.config.ts",
