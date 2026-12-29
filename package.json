@@ -15,6 +15,7 @@
       "types": "./configs/eslint/webComponentStyling.ts",
       "default": "./configs/eslint/webComponentStyling.mjs"
     },
+    "./eslint/typescript-unused-variables.json": "./configs/eslint/typescriptUnusedVariables.json",
     "./playwright": {
       "types": "./scripts/playwright/createPreviewTest.ts",
       "default": "./scripts/playwright/createPreviewTest.mjs"

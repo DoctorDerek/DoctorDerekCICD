@@ -1,0 +1,5 @@
+{
+  "argsIgnorePattern": "^_",
+  "ignoreRestSiblings": true,
+  "reportUsedIgnorePattern": true
+}
