@@ -22,7 +22,9 @@ The first four commits record the initial integration. The Playwright contract b
 
 ## Shared configuration
 
-Pin the `doctorderek-cicd` development dependency to a reviewed full Git commit that contains the entries below. The package manifest defines supported ranges and its lockfile records the provider's tested resolutions. Each application owns its lockfile, Node and pnpm bootstrap, TypeScript compiler, Prettier 3 and ESLint 9 or 10 hosts, Playwright peer, and framework integrations. Keep reusable workflow and internal helper checkout pins independent.
+Pin the `doctorderek-cicd` development dependency to a reviewed full Git commit that contains the entries below. The package manifest defines supported ranges and its lockfile records the provider's tested resolutions. Each application owns its lockfile, Node and pnpm bootstrap, TypeScript 6, Prettier 3 and ESLint 9 or 10 hosts, Playwright peer, and framework integrations. Keep reusable workflow and internal helper checkout pins independent.
+
+Keep the existing `pnpm lint` and `pnpm format` scripts and local editor integrations. After switching configs, check for independent callers before removing the Git ignore, warning, Prettier conflict, TypeScript lint and formatter plugins from the application manifest.
 
 ### TypeScript
 
@@ -43,49 +45,49 @@ For a root that already checks exact optional properties, use this order in `tsc
 
 Keep aliases, file selection, generated types, framework inheritance and build outputs local. Check Expo projects and emitting package builds separately before changing their bases.
 
-The six configuration entries support exact optional properties and unchecked index access checks. The existing Playwright exports expose TypeScript source. Compiling those helpers in the same program can surface existing optional-property and indexed-access diagnostics. Check the caller's actual inputs and resolve any conflicts separately. Preserve the caller's strictness.
-
-### Prettier
-
-Use the default export in the application's Prettier configuration. The monorepo example groups workspace imports before `@/` and relative imports and sorts Tailwind utilities in `cx`.
-
-```ts
-import createPrettierConfig from "doctorderek-cicd/prettier/application"
-
-export default createPrettierConfig({
-  sortCx: true,
-  workspaceImportGroup: "^@mapachess/(.*)$",
-})
-```
-
-For the standalone site use `createPrettierConfig({ sortCx: true })`. Use `createPrettierConfig()` for ordinary alias ordering without `cx` sorting. The provider owns the named import sorter and loads the Tailwind plugin last. Preserve that order and identity. A repeatable second pass can still leave imports unsorted.
-
-The preset exposes the sorter's Babel, Babel TypeScript, Flow, TypeScript and Vue parsers. Exposing its optional Ember and Oxc getters would make the Prettier CLI load those dependencies while serializing configuration, even for ordinary TSX files.
+The shared configuration entries support exact optional properties and unchecked index access checks. The existing Playwright exports expose TypeScript source. Compiling those helpers in the same program can surface existing optional-property and indexed-access diagnostics. Check the caller's actual inputs and resolve any conflicts separately. Preserve the caller's strictness.
 
 ### ESLint
 
-Insert the styling block where the local restrictions ran in the flat config. Keep the diagnostic name, positive file patterns and single permitted CSS import specific to that project.
+Use `eslint.config.mjs` at the repository root. The default export composes the root `.gitignore`, Next build exclusions, directive checks, JavaScript and TypeScript presets, Core Web Vitals, unused argument rules, component styling restrictions and Prettier conflict prevention. Rule findings are warnings. A fatal parse failure still fails `pnpm lint`.
 
-```ts
-import webComponentStyling from "doctorderek-cicd/eslint/web-component-styling"
+```js
+import application from "doctorderek-cicd/eslint/application"
 
-const styling = webComponentStyling({
-  name: "doctorderek/web-component-styling",
-  files: ["{app,components}/**/*.{js,jsx,ts,tsx}"],
+export default application({
+  rootDirectory: import.meta.dirname,
+  webSource: "app",
   allowedStylesheet: "@/styles/globals.css",
 })
 ```
 
-The games use `apps/web/**/*.{js,jsx,ts,tsx}` with `./globals.css` in Mapachess and `@/app/globals.css` in Values. The block excludes tests, specs and generated files. Keep local ignores, parser, plugin, Next.js settings, severity, warning behavior and narrowly scoped exceptions in their existing order.
+Select `app` for root `app` and `components`, `src` for a source tree or `apps/web` for a workspace. Set the one permitted stylesheet to the literal import used by the web entry point. Tests, specs and generated files are outside the component restrictions. In a workspace, Next and styling rules apply under `apps/web`. TypeScript rules cover TS, TSX, MTS and CTS across the repository, including native and shared packages.
 
-The games can import `doctorderek-cicd/eslint/typescript-unused-variables.json` with `with { type: "json" }` and pass the object as the options for `@typescript-eslint/no-unused-vars`. The caller activates the rule.
+Keep the matching preset peer available at the lint root. Only the active host's peer is required.
+
+- ESLint 9 uses `eslint-config-next` 16 with the Next runtime available to its parser. This includes the Next distribution's React, accessibility and import checks.
+- ESLint 10 uses `@eslint/js` 10 with the provider's TypeScript and Next plugins. The React, accessibility and import plugins bundled with the tested Next preset exclude ESLint 10 from their peer ranges. This path applies the same Next Core Web Vitals rules without loading that bundle.
+
+The provider supplies the other lint integrations. Existing consumers can still import the individual styling block and unused-variable options. The application preset already includes both.
+
+### Prettier
+
+Use `prettier.config.mjs` with `createPrettierConfig()` for a standalone project. A workspace supplies its package scope.
+
+```js
+import createPrettierConfig from "doctorderek-cicd/prettier/application"
+
+export default createPrettierConfig({ workspaceScope: "@mapachess" })
+```
+
+Imports follow external packages, workspace packages when present, the `@/` alias and relative modules. The preset sorts Tailwind utilities in both `className` and `cx`. The named import sorter exposes its Babel, Babel TypeScript, Flow, TypeScript and Vue parsers without loading optional Ember and Oxc plugins. Tailwind loads last. Check both transformations because a stable second pass can still leave imports unsorted.
 
 ### Adoption and rollback
 
 1. Capture the previous pin, manifest, lockfile, local configs and effective behavior. Update the package pin and lockfile together. Keep existing direct dependencies while switching each config in its own commit.
 2. Compare `tsc --showConfig` and `tsc --listFilesOnly` after normal type generation, along with diagnostics and emitted files. Compare active ESLint rule identities and options on real file paths. Exercise allowed and rejected styles, stylesheet exceptions and unused arguments.
 3. Compare formatter output from the CLI and editor at root and nested paths with deliberately unordered imports and classes. Check side effects, aliases, workspace order, `cx` and a second pass. Isolate differences in plugin versions before accepting output changes.
-4. Remove only direct dependencies with no remaining runtime or type imports, updating the lockfile in the same commit. Repeat the checks after a clean `pnpm install --frozen-lockfile` outside other dependency trees. Verify both existing Preview entries and all six new entries by package name. Check the standalone site and the monorepo independently before wider adoption.
+4. Remove only direct dependencies with no remaining runtime or type imports, updating the lockfile in the same commit. Repeat the checks after a clean `pnpm install --frozen-lockfile --strict-peer-dependencies` outside other dependency trees. Verify the loaded tool versions, including the trusted editor's local Prettier path. Check the package exports in standalone and workspace consumers before wider adoption.
 5. If a check fails, restore the previous manifest, lockfile and local configuration together. Repeat the frozen install and compare with the captured baseline. A provider test run alone cannot establish application parity.
 
 ## Adopt the existing callers

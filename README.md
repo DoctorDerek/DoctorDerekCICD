@@ -22,7 +22,7 @@ Test failures remain failures while available reports are retained for debugging
 
 The shared workflows own quality checks, Preview browser tests and production measurements. A companion workflow can recover a browser check when its Preview was ready before the PR opened. Each consumer pins a reviewed commit SHA, so shared changes reach an application through an explicit revision update.
 
-The `doctorderek-cicd` Git package also provides TypeScript profiles, a Prettier preset with both plugins, and focused ESLint rules. See [Shared configuration](USAGE.md#shared-configuration) for the six entry points, adoption checks, and rollback. Applications can update their package pin independently of their workflow pins.
+The `doctorderek-cicd` Git package provides TypeScript profiles and shared ESLint and Prettier configurations for standalone Next.js sites and Next.js + Expo workspaces. Applications keep their ordinary commands and can update their package pin independently of their workflow pins. See [Shared configuration](USAGE.md#shared-configuration) for host requirements, adoption checks and rollback.
 
 See the complete caller examples for [Next.js](examples/nextjs/) and [Next.js + Expo](examples/nextjs-expo/), or read [USAGE.md](USAGE.md) for configuration and maintenance.
 
