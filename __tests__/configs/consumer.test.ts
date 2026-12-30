@@ -1,42 +1,20 @@
 import { execFileSync } from "node:child_process"
-import {
-  mkdirSync,
-  mkdtempDisposableSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs"
+import { cpSync, mkdtempDisposableSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { ESLint } from "eslint"
 import ts from "typescript"
 import { expect, it } from "vitest"
 import webComponentStyling from "doctorderek-cicd/eslint/web-component-styling"
+import linkProvider from "./linkProvider"
 
 const consumerTimeoutMs = 30_000
-const previewImports = `
-import preview from "doctorderek-cicd/playwright"
-import run from "doctorderek-cicd/shared-preview"
-`
-const configImports = `
-import format from "doctorderek-cicd/prettier/application"
-import styling from "doctorderek-cicd/eslint/web-component-styling"
-import unused from "doctorderek-cicd/eslint/typescript-unused-variables.json" with { type: "json" }
-import bundler from "doctorderek-cicd/tsconfig/bundler.json" with { type: "json" }
-import application from "doctorderek-cicd/tsconfig/application.json" with { type: "json" }
-import strict from "doctorderek-cicd/tsconfig/strict.json" with { type: "json" }
 
-const config = format({ sortCx: true, workspaceImportGroup: "^@workspace/" })
-const web = styling({
-  name: "example/web-component-styling",
-  files: ["src/**/*.tsx"],
-  allowedStylesheet: "@/app/globals.css",
-})
-`
-
-function linkProvider(directory: string) {
-  const modules = join(directory, "node_modules")
-  mkdirSync(modules)
-  symlinkSync(process.cwd(), join(modules, "doctorderek-cicd"), "junction")
+function prepareConsumer(directory: string) {
+  cpSync(new URL("../fixtures/configs/consumer/", import.meta.url), directory, {
+    recursive: true,
+  })
+  linkProvider(directory)
 }
 
 it.each([
@@ -70,25 +48,8 @@ it(
   "loads all public subpaths in Node from a separate caller",
   () => {
     using caller = mkdtempDisposableSync(join(tmpdir(), "runtime-consumer-"))
-    linkProvider(caller.path)
-    const entry = join(caller.path, "consumer.mjs")
-    writeFileSync(
-      entry,
-      previewImports +
-        configImports +
-        `
-import assert from "node:assert/strict"
-assert.equal(typeof preview, "function")
-assert.equal(typeof run, "function")
-assert.equal(config.semi, false)
-assert.equal(web.rules["no-restricted-syntax"][0], "error")
-assert.equal(unused.argsIgnorePattern, "^_")
-assert.equal(bundler.compilerOptions.noEmit, true)
-assert.equal(application.compilerOptions.isolatedModules, true)
-assert.equal(strict.compilerOptions.exactOptionalPropertyTypes, true)
-`,
-    )
-    execFileSync(process.execPath, [entry], {
+    prepareConsumer(caller.path)
+    execFileSync(process.execPath, ["runtime.mjs"], {
       cwd: caller.path,
       timeout: consumerTimeoutMs,
     })
@@ -97,30 +58,15 @@ assert.equal(strict.compilerOptions.exactOptionalPropertyTypes, true)
 )
 
 it.each([
-  {
-    target: "all public exports",
-    imports: previewImports + configImports,
-    strict: false,
-  },
-  {
-    target: "strict configuration exports",
-    imports: configImports,
-    strict: true,
-  },
+  { target: "all public exports", strict: false },
+  { target: "strict configuration exports", strict: true },
 ])(
   "checks $target and rejects invalid formatter options",
-  ({ imports, strict }) => {
+  ({ strict }) => {
     using caller = mkdtempDisposableSync(join(tmpdir(), "typed-consumer-"))
-    linkProvider(caller.path)
-    const entry = join(caller.path, "consumer.mts")
-    writeFileSync(
-      entry,
-      imports +
-        `
-format({ sortCx: "yes" })
-format({ workspaceImports: "^@workspace/" })
-`,
-    )
+    prepareConsumer(caller.path)
+    const files = ["configuration.mts", "invalidOptions.mts"]
+    if (!strict) files.push("preview.mts")
     const project = ts.parseJsonConfigFileContent(
       {
         extends: strict
@@ -129,7 +75,7 @@ format({ workspaceImports: "^@workspace/" })
               "doctorderek-cicd/tsconfig/strict.json",
             ]
           : "doctorderek-cicd/tsconfig/application.json",
-        files: ["consumer.mts"],
+        files,
         compilerOptions: {
           noUncheckedIndexedAccess: strict,
           types: ["node"],
@@ -142,8 +88,18 @@ format({ workspaceImports: "^@workspace/" })
     expect(project.errors).toEqual([])
     const program = ts.createProgram(project.fileNames, project.options)
     const diagnostics = ts.getPreEmitDiagnostics(program)
-    expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
-      2322, 2561,
+    expect(
+      diagnostics.map(({ code, file, start }) => ({
+        code,
+        filename: file && basename(file.fileName),
+        line:
+          file &&
+          start !== undefined &&
+          file.getLineAndCharacterOfPosition(start).line + 1,
+      })),
+    ).toEqual([
+      { code: 2322, filename: "invalidOptions.mts", line: 3 },
+      { code: 2561, filename: "invalidOptions.mts", line: 4 },
     ])
   },
   consumerTimeoutMs,
