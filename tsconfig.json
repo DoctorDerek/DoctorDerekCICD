@@ -1,16 +1,11 @@
 {
+  "extends": "./configs/typescript/bundler.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
     "paths": { "@/*": ["./*"] }
   },
   "include": [
+    "configs/**/*.ts",
+    "configs/**/*.d.mts",
     "scripts/**/*.ts",
     "__tests__/**/*.ts",
     "vitest.config.ts",

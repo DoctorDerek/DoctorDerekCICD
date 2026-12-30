@@ -3,9 +3,9 @@
 [![Shared Helper Checks](https://github.com/DoctorDerek/DoctorDerekCICD/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/DoctorDerek/DoctorDerekCICD/actions/workflows/verify.yml)
 [![Codecov](https://codecov.io/gh/DoctorDerek/DoctorDerekCICD/branch/main/graph/badge.svg)](https://app.codecov.io/gh/DoctorDerek/DoctorDerekCICD)
 
-Shared GitHub Actions workflows for TypeScript projects built with Next.js or Next.js + Expo.
+Shared GitHub Actions workflows and development configuration for TypeScript projects built with Next.js or Next.js + Expo.
 
-I built this to keep testing and performance reporting consistent across my portfolio without maintaining separate implementations in every repository. Each application keeps its tests, configuration, and platform-compatible dependencies. Small caller workflows supply application preparation, quality commands, report paths, and the production URL. The shared Playwright workflow owns browser-test execution, progress reporting, and suite and job deadlines.
+I built this to keep testing and performance reporting consistent across my portfolio without maintaining separate implementations in every repository. Each application keeps its tests, framework settings, and platform-compatible dependencies. Small caller workflows supply application preparation, quality commands, report paths, and the production URL. The shared Playwright workflow owns browser-test execution, progress reporting, and suite and job deadlines.
 
 ## What it runs
 
@@ -21,6 +21,8 @@ Test failures remain failures while available reports are retained for debugging
 ## How it fits together
 
 The shared workflows own quality checks, Preview browser tests and production measurements. A companion workflow can recover a browser check when its Preview was ready before the PR opened. Each consumer pins a reviewed commit SHA, so shared changes reach an application through an explicit revision update.
+
+The `doctorderek-cicd` Git package also provides TypeScript profiles, a Prettier preset with both plugins, and focused ESLint rules. See [Shared configuration](USAGE.md#shared-configuration) for the six entry points, adoption checks, and rollback. Applications can update their package pin independently of their workflow pins.
 
 See the complete caller examples for [Next.js](examples/nextjs/) and [Next.js + Expo](examples/nextjs-expo/), or read [USAGE.md](USAGE.md) for configuration and maintenance.
 

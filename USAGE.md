@@ -1,6 +1,6 @@
 # Using DoctorDerekCICD
 
-This is the configuration and maintenance reference for the shared workflows. See the [README](README.md) for the project overview.
+This is the configuration and maintenance reference for the shared workflows and Git package. See the [README](README.md) for the project overview.
 
 ## Source revisions
 
@@ -19,6 +19,74 @@ The shared implementation was merged in [DoctorDerekCICD PR #2](https://github.c
 | Lighthouse workflow with unaffected project detection                                                       | `aaad95bfc58b4af8b6477cff726153e8e885f857` |
 
 The first four commits record the initial integration. The Playwright contract below replaces that revision's full-command input; the current Playwright examples pin the implementation of the new contract. The quality examples include the TypeScript lint coverage guard. Existing consumers stay on their selected immutable revision until they explicitly adopt a reviewed update. The workflows pin their shared helper checkout; consumers do not need a separate helper-version input. Retain the full workflow SHA in each caller.
+
+## Shared configuration
+
+Pin the `doctorderek-cicd` development dependency to a reviewed full Git commit that contains the entries below. The package manifest defines supported ranges and its lockfile records the provider's tested resolutions. Each application owns its lockfile, Node and pnpm bootstrap, TypeScript compiler, Prettier 3 and ESLint 9 or 10 hosts, Playwright peer, and framework integrations. Keep reusable workflow and internal helper checkout pins independent.
+
+### TypeScript
+
+- `doctorderek-cicd/tsconfig/bundler.json` supplies strict, no-emit ESNext settings with bundler resolution, interop, JSON imports, and skipped library checks.
+- `doctorderek-cicd/tsconfig/application.json` extends that base with isolated modules.
+- `doctorderek-cicd/tsconfig/strict.json` adds only `exactOptionalPropertyTypes`. Apply it after a strict base when the project is ready. Preserve existing stricter checks.
+
+For a root that already checks exact optional properties, use this order in `tsconfig.json`.
+
+```json
+{
+  "extends": [
+    "doctorderek-cicd/tsconfig/application.json",
+    "doctorderek-cicd/tsconfig/strict.json"
+  ]
+}
+```
+
+Keep aliases, file selection, generated types, framework inheritance and build outputs local. Check Expo projects and emitting package builds separately before changing their bases.
+
+The six configuration entries support exact optional properties and unchecked index access checks. The existing Playwright exports expose TypeScript source. Compiling those helpers in the same program can surface existing optional-property and indexed-access diagnostics. Check the caller's actual inputs and resolve any conflicts separately. Preserve the caller's strictness.
+
+### Prettier
+
+Use the default export in the application's Prettier configuration. The monorepo example groups workspace imports before `@/` and relative imports and sorts Tailwind utilities in `cx`.
+
+```ts
+import createPrettierConfig from "doctorderek-cicd/prettier/application"
+
+export default createPrettierConfig({
+  sortCx: true,
+  workspaceImportGroup: "^@mapachess/(.*)$",
+})
+```
+
+For the standalone site use `createPrettierConfig({ sortCx: true })`. Use `createPrettierConfig()` for ordinary alias ordering without `cx` sorting. The provider owns the named import sorter and loads the Tailwind plugin last. Preserve that order and identity. A repeatable second pass can still leave imports unsorted.
+
+The preset exposes the sorter's Babel, Babel TypeScript, Flow, TypeScript and Vue parsers. Exposing its optional Ember and Oxc getters would make the Prettier CLI load those dependencies while serializing configuration, even for ordinary TSX files.
+
+### ESLint
+
+Insert the styling block where the local restrictions ran in the flat config. Keep the diagnostic name, positive file patterns and single permitted CSS import specific to that project.
+
+```ts
+import webComponentStyling from "doctorderek-cicd/eslint/web-component-styling"
+
+const styling = webComponentStyling({
+  name: "doctorderek/web-component-styling",
+  files: ["{app,components}/**/*.{js,jsx,ts,tsx}"],
+  allowedStylesheet: "@/styles/globals.css",
+})
+```
+
+The games use `apps/web/**/*.{js,jsx,ts,tsx}` with `./globals.css` in Mapachess and `@/app/globals.css` in Values. The block excludes tests, specs and generated files. Keep local ignores, parser, plugin, Next.js settings, severity, warning behavior and narrowly scoped exceptions in their existing order.
+
+The games can import `doctorderek-cicd/eslint/typescript-unused-variables.json` with `with { type: "json" }` and pass the object as the options for `@typescript-eslint/no-unused-vars`. The caller activates the rule.
+
+### Adoption and rollback
+
+1. Capture the previous pin, manifest, lockfile, local configs and effective behavior. Update the package pin and lockfile together. Keep existing direct dependencies while switching each config in its own commit.
+2. Compare `tsc --showConfig` and `tsc --listFilesOnly` after normal type generation, along with diagnostics and emitted files. Compare active ESLint rule identities and options on real file paths. Exercise allowed and rejected styles, stylesheet exceptions and unused arguments.
+3. Compare formatter output from the CLI and editor at root and nested paths with deliberately unordered imports and classes. Check side effects, aliases, workspace order, `cx` and a second pass. Isolate differences in plugin versions before accepting output changes.
+4. Remove only direct dependencies with no remaining runtime or type imports, updating the lockfile in the same commit. Repeat the checks after a clean `pnpm install --frozen-lockfile` outside other dependency trees. Verify both existing Preview entries and all six new entries by package name. Check the standalone site and the monorepo independently before wider adoption.
+5. If a check fails, restore the previous manifest, lockfile and local configuration together. Repeat the frozen install and compare with the captured baseline. A provider test run alone cannot establish application parity.
 
 ## Adopt the existing callers
 
@@ -265,6 +333,7 @@ Use the Node version in `.node-version` and pnpm version in `package.json`, then
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec prettier --check .
+node scripts/lint/checkTypeScriptLintCoverage.ts
 pnpm lint
 pnpm typecheck
 pnpm test --coverage

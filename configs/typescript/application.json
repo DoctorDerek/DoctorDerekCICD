@@ -1,0 +1,4 @@
+{
+  "extends": "./bundler.json",
+  "compilerOptions": { "isolatedModules": true }
+}
