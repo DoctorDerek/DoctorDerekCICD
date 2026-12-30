@@ -54,20 +54,26 @@ function inspectCard(output: string) {
 }
 
 it.each([
-  { profile: "application", options: {}, sortCx: false, groupWorkspace: false },
+  { profile: "application", options: {}, sortCx: true, groupWorkspace: false },
   {
-    profile: "site",
-    options: { sortCx: true },
-    sortCx: true,
+    profile: "explicit opt-out",
+    options: { sortCx: false },
+    sortCx: false,
     groupWorkspace: false,
   },
   {
     profile: "monorepo",
+    options: { workspaceScope: "@mapachess" },
+    sortCx: true,
+    groupWorkspace: true,
+  },
+  {
+    profile: "existing import group",
     options: { sortCx: true, workspaceImportGroup: "^@mapachess/(.*)$" },
     sortCx: true,
     groupWorkspace: true,
   },
-])(
+] as const)(
   "sorts imports and classes from an external $profile caller",
   async ({ options, sortCx, groupWorkspace }) => {
     using caller = mkdtempDisposableSync(join(tmpdir(), "formatter-"))
@@ -94,6 +100,16 @@ it.each([
     }
   },
 )
+
+it("treats workspace scopes literally and rejects paths", () => {
+  const group = createPrettierConfig({ workspaceScope: "@a.b" })
+  const [pattern] = group.importOrder
+  expect("@a.b/shared").toMatch(new RegExp(pattern))
+  expect("@axb/shared").not.toMatch(new RegExp(pattern))
+  expect(() => createPrettierConfig({ workspaceScope: "@a/b" })).toThrow(
+    TypeError,
+  )
+})
 
 it("loads the preset in the CLI without optional Ember or Oxc plugins", async () => {
   using caller = mkdtempDisposableSync(join(tmpdir(), "prettier-cli-"))
