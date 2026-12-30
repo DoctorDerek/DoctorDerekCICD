@@ -21,13 +21,13 @@ type ApplicationOptions = {
 const load = createRequire(import.meta.url)
 const webFiles = "**/*.{js,jsx,mjs,ts,tsx,mts,cts}"
 
-function hostPresets() {
-  if (ESLint.version.startsWith("9.")) {
-    const web: Linter.Config[] = load("eslint-config-next/core-web-vitals")
-    const typescript: Linter.Config[] = load("eslint-config-next/typescript")
-    return { web, typescript, javascript: [] }
-  }
+function nextPresets() {
+  const web: Linter.Config[] = load("eslint-config-next/core-web-vitals")
+  const typescript: Linter.Config[] = load("eslint-config-next/typescript")
+  return { web, typescript, javascript: [] }
+}
 
+function standalonePresets() {
   const js: { configs: { recommended: Linter.Config } } = load("@eslint/js")
   return {
     web: [next["core-web-vitals"]],
@@ -51,7 +51,9 @@ export default function application({
   const workspace = webSource === "apps/web"
   const prefix = workspace ? "apps/web/" : ""
   const components = webSource === "app" ? "{app,components}" : webSource
-  const presets = hostPresets()
+  const presets = ESLint.version.startsWith("9.")
+    ? nextPresets()
+    : standalonePresets()
   return defineConfig(
     gitignore({ cwd: rootDirectory, root: true }),
     globalIgnores(
