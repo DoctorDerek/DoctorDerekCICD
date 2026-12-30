@@ -1,14 +1,33 @@
 import { execFileSync } from "node:child_process"
-import { cpSync, mkdtempDisposableSync } from "node:fs"
+import { cpSync, mkdtempDisposableSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { ESLint } from "eslint"
 import ts from "typescript"
-import { expect, it } from "vitest"
+import { assert, expect, it } from "vitest"
 import webComponentStyling from "doctorderek-cicd/eslint/web-component-styling"
 import linkProvider from "./linkProvider"
 
 const consumerTimeoutMs = 30_000
+const importSource = readFileSync(
+  new URL("../fixtures/configs/eslint/imports.js", import.meta.url),
+  "utf8",
+)
+const importFile = ts.createSourceFile(
+  "imports.js",
+  importSource,
+  ts.ScriptTarget.Latest,
+)
+const imports = importFile.statements.map((statement) => {
+  assert(
+    ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier),
+  )
+  const { line } = importFile.getLineAndCharacterOfPosition(
+    statement.getStart(importFile),
+  )
+  return { line: line + 1, path: statement.moduleSpecifier.text }
+})
 
 function prepareConsumer(directory: string) {
   cpSync(new URL("../fixtures/configs/consumer/", import.meta.url), directory, {
@@ -34,13 +53,19 @@ it.each([
         allowedStylesheet,
       }),
     })
-    const [report] = await eslint.lintText(
-      `import "${allowedStylesheet}"\nimport "./local.css"`,
-      { filePath: `${directory}/card.js` },
+    const [report] = await eslint.lintText(importSource, {
+      filePath: `${directory}/card.js`,
+    })
+    const permitted = [allowedStylesheet, "react"]
+    expect(imports.map(({ path }) => path)).toEqual(
+      expect.arrayContaining(permitted),
     )
-    expect(report.messages).toMatchObject([
-      { line: 2, ruleId: "no-restricted-imports" },
-    ])
+    const restricted = imports.filter(({ path }) => !permitted.includes(path))
+    expect(
+      report.messages.map(({ line, ruleId }) => ({ line, ruleId })),
+    ).toEqual(
+      restricted.map(({ line }) => ({ line, ruleId: "no-restricted-imports" })),
+    )
   },
 )
 
