@@ -1,11 +1,16 @@
 import { execFileSync } from "node:child_process"
-import { cpSync, mkdtempDisposableSync, readFileSync } from "node:fs"
+import {
+  copyFileSync,
+  cpSync,
+  mkdtempDisposableSync,
+  readFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { ESLint } from "eslint"
 import ts from "typescript"
 import { assert, expect, it } from "vitest"
-import webComponentStyling from "doctorderek-cicd/eslint/web-component-styling"
+import application from "doctorderek-cicd/eslint/application"
 import linkProvider from "./linkProvider"
 
 const consumerTimeoutMs = 30_000
@@ -33,23 +38,24 @@ function prepareConsumer(directory: string) {
   cpSync(new URL("../fixtures/configs/consumer/", import.meta.url), directory, {
     recursive: true,
   })
+  copyFileSync(".gitignore", join(directory, ".gitignore"))
   linkProvider(directory)
 }
 
 it.each([
   ["apps/web", "apps/web", "./globals.css"],
   ["apps/web", "apps/web", "@/app/globals.css"],
-  ["{app,components}", "components", "@/styles/globals.css"],
+  ["app", "components", "@/styles/globals.css"],
   ["src", "src", "@/css/tailwind.css"],
   ["src", "src", "@/src/css/tailwind.css"],
 ] as const)(
   "limits %s components under %s to %s",
-  async (scope, directory, allowedStylesheet) => {
+  async (webSource, directory, allowedStylesheet) => {
     const eslint = new ESLint({
       overrideConfigFile: true,
-      overrideConfig: webComponentStyling({
-        name: "consumer/web-component-styling",
-        files: [`${scope}/**/*.{js,jsx,ts,tsx}`],
+      overrideConfig: application({
+        rootDirectory: process.cwd(),
+        webSource,
         allowedStylesheet,
       }),
     })
@@ -86,7 +92,7 @@ it.each([
   { target: "all public exports", strict: false },
   { target: "strict configuration exports", strict: true },
 ])(
-  "checks $target and rejects invalid formatter options",
+  "checks $target and rejects invalid formatter and lint inputs",
   ({ strict }) => {
     using caller = mkdtempDisposableSync(join(tmpdir(), "typed-consumer-"))
     prepareConsumer(caller.path)
@@ -123,8 +129,11 @@ it.each([
           file.getLineAndCharacterOfPosition(start).line + 1,
       })),
     ).toEqual([
-      { code: 2322, filename: "invalidOptions.mts", line: 3 },
-      { code: 2561, filename: "invalidOptions.mts", line: 4 },
+      { code: 2322, filename: "invalidOptions.mts", line: 4 },
+      { code: 2561, filename: "invalidOptions.mts", line: 5 },
+      { code: 2322, filename: "invalidOptions.mts", line: 6 },
+      { code: 2322, filename: "invalidOptions.mts", line: 9 },
+      { code: 2322, filename: "invalidOptions.mts", line: 10 },
     ])
   },
   consumerTimeoutMs,
