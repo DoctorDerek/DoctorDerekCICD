@@ -11,6 +11,10 @@
       "types": "./configs/prettier/application.d.mts",
       "default": "./configs/prettier/application.mjs"
     },
+    "./eslint/application": {
+      "types": "./configs/eslint/application.ts",
+      "default": "./configs/eslint/application.mjs"
+    },
     "./eslint/web-component-styling": {
       "types": "./configs/eslint/webComponentStyling.ts",
       "default": "./configs/eslint/webComponentStyling.mjs"
@@ -33,26 +37,44 @@
   },
   "dependencies": {
     "@ianvs/prettier-plugin-sort-imports": "^4",
+    "@next/eslint-plugin-next": "^16",
     "@types/http-cache-semantics": "^4",
+    "eslint-config-flat-gitignore": "^2",
+    "eslint-config-prettier": "^10",
+    "eslint-plugin-only-warn": "^1",
     "http-cache-semantics": "^4",
     "jiti": "^2",
-    "prettier-plugin-tailwindcss": "^0.8.1"
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript-eslint": "^8"
   },
   "peerDependencies": {
+    "@eslint/js": "^9 || ^10",
     "@playwright/test": "^1",
     "eslint": "^9 || ^10",
-    "prettier": "^3"
+    "eslint-config-next": "^16",
+    "prettier": "^3",
+    "typescript": "^6"
+  },
+  "peerDependenciesMeta": {
+    "@eslint/js": {
+      "optional": true
+    },
+    "eslint-config-next": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@eslint/js": "^9",
     "@playwright/test": "^1",
     "@vitest/coverage-v8": "^5",
     "@types/node": "^24",
     "chrome-launcher": "^1",
     "eslint": "^9",
+    "eslint-config-next": "^16",
     "lighthouse": "^13",
+    "next": "^16",
     "prettier": "^3",
     "typescript": "^6",
-    "typescript-eslint": "^8",
     "vitest": "^5"
   },
   "engines": {
