@@ -1,6 +1,7 @@
-import { ESLint } from "eslint"
+import { readFileSync } from "node:fs"
+import { ESLint, type Linter } from "eslint"
 import tseslint from "typescript-eslint"
-import { expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 import unused from "doctorderek-cicd/eslint/typescript-unused-variables.json" with { type: "json" }
 import webComponentStyling from "doctorderek-cicd/eslint/web-component-styling"
 
@@ -29,53 +30,87 @@ const eslint = new ESLint({
   ],
 })
 
-async function rulesFor(source: string, filePath = "app/component.tsx") {
-  const [report] = await eslint.lintText(source, { filePath })
-  return report.messages.map((message) => message.ruleId)
+const fixtures = new URL("../fixtures/configs/eslint/", import.meta.url)
+const imports = readFileSync(new URL("imports.js", fixtures), "utf8")
+
+const restrictedImport = "no-restricted-imports"
+const staticStyle = "no-restricted-syntax"
+type Rule = typeof restrictedImport | typeof staticStyle | typeof unusedRule
+
+function checkExamples(
+  source: string,
+  filePath: string,
+  examples: [name: string, rule: Rule | null][],
+) {
+  describe(filePath, () => {
+    let messages: Linter.LintMessage[]
+    beforeAll(async () => {
+      expect(source.trimEnd().split(/\r?\n/)).toHaveLength(examples.length)
+      const [report] = await eslint.lintText(source, { filePath })
+      expect(report.fatalErrorCount).toBe(0)
+      messages = report.messages
+    })
+
+    it.each(
+      examples.map(([name, rule], index) => ({ name, rule, line: index + 1 })),
+    )("$name on line $line", ({ line, rule }) => {
+      const actual = messages
+        .filter((message) => message.line === line)
+        .map((message) => message.ruleId)
+      expect(actual).toEqual(rule === null ? [] : [rule])
+    })
+  })
 }
 
-it.each([
-  "@mui/material",
-  "@emotion/react",
-  "styled-components",
-  "styled-components/native",
-  "./card.css",
-  "@/styles/globals.css",
-])("blocks the restricted import %s", async (path) => {
-  expect(await rulesFor(`import "${path}"`)).toEqual(["no-restricted-imports"])
-})
+checkExamples(imports, "app/component.tsx", [
+  ["blocks Material UI", restrictedImport],
+  ["blocks Emotion", restrictedImport],
+  ["blocks styled-components", restrictedImport],
+  ["blocks styled-components subpaths", restrictedImport],
+  ["blocks local card styles", restrictedImport],
+  ["blocks the styles directory's global CSS", restrictedImport],
+  ["allows the configured stylesheet", null],
+  ["allows React", null],
+  ["blocks the app directory's global CSS", restrictedImport],
+  ["blocks the CSS directory's Tailwind entry", restrictedImport],
+  ["blocks the source directory's Tailwind entry", restrictedImport],
+  ["blocks other local styles", restrictedImport],
+])
 
-it("allows only the consumer's stylesheet and ordinary imports", async () => {
-  expect(await rulesFor('import "./globals.css"; import "react"')).toEqual([])
-})
+checkExamples(
+  readFileSync(new URL("componentStyles.tsx.fixture", fixtures), "utf8"),
+  "app/component.tsx",
+  [
+    ["rejects an identifier key", staticStyle],
+    ["rejects a quoted property with a const assertion", staticStyle],
+    ["rejects a satisfies expression", staticStyle],
+    ["rejects a conditional expression", staticStyle],
+    ["rejects a logical expression", staticStyle],
+    ["permits a CSS custom property", null],
+    ["permits a runtime style", null],
+    ["permits a component prop", null],
+  ],
+)
 
-it.each([
-  '{ color: "red" }',
-  '{ "color": "red" } as const',
-  '{ color: "red" } satisfies CSSProperties',
-  'active ? { color: "red" } : runtime',
-  'active && { color: "red" }',
-])("rejects static DOM styling under %s", async (expression) => {
-  expect(await rulesFor(`<div style={${expression}} />`)).toEqual([
-    "no-restricted-syntax",
-  ])
-})
-
-it.each([
-  '<div style={{ "--width": width }} />',
-  "<div style={runtime} />",
-  '<Card style={{ color: "red" }} />',
-])("permits %s", async (element) => {
-  expect(await rulesFor(element)).toEqual([])
-})
+checkExamples(
+  readFileSync(new URL("unusedVariables.ts.fixture", fixtures), "utf8"),
+  "game/example.ts",
+  [
+    ["allows an unused prefixed parameter", null],
+    ["reports an unused unprefixed parameter", unusedRule],
+    ["reports a referenced prefixed parameter", unusedRule],
+    ["allows a sibling of a rest binding", null],
+  ],
+)
 
 it.each([
   "app/card.test.tsx",
   "app/card.spec.tsx",
   "app/generated/card.tsx",
   "mobile/card.tsx",
-])("preserves the exclusion of %s", async (file) => {
-  expect(await rulesFor('import "./card.css"', file)).toEqual([])
+])("preserves the exclusion of %s", async (filePath) => {
+  const [report] = await eslint.lintText(imports, { filePath })
+  expect(report.messages).toEqual([])
 })
 
 it.each([{ files: [] }, { files: [" "] }, { files: ["!app/**"] }])(
@@ -100,15 +135,3 @@ it("rejects patterns that could silently allow other stylesheets", () => {
     }),
   ).toThrow("literal stylesheet")
 })
-
-it.each([
-  ["export const read = (_ignored: number) => 1", []],
-  ["export const read = (ignored: number) => 1", [unusedRule]],
-  ["export const read = (_used: number) => _used", [unusedRule]],
-  ["const { secret, ...visible } = data; export { visible }", []],
-] as const)(
-  "applies game argument and rest rules to %s",
-  async (source, expected) => {
-    expect(await rulesFor(source, "game/example.ts")).toEqual(expected)
-  },
-)

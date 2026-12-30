@@ -1,0 +1,8 @@
+export const identifier = <div style={{ color: "red" }} />
+export const literal = <div style={{ "color": "red" } as const} />
+export const satisfiesType = <div style={{ color: "red" } satisfies CSSProperties} />
+export const conditional = <div style={active ? { color: "red" } : runtime} />
+export const logical = <div style={active && { color: "red" }} />
+export const customProperty = <div style={{ "--width": width }} />
+export const dynamic = <div style={runtime} />
+export const component = <Card style={{ color: "red" }} />

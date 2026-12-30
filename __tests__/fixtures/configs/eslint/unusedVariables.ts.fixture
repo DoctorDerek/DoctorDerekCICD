@@ -1,0 +1,4 @@
+export const unusedPrefixed = (_ignored: number) => 1
+export const unusedUnprefixed = (ignored: number) => 1
+export const referencedPrefixed = (_used: number) => _used
+const { secret, ...visible } = data; export { visible }
