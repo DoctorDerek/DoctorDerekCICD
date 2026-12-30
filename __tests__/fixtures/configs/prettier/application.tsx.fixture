@@ -1,0 +1,8 @@
+import "./setup"
+import { local } from "./local"
+import { alias } from "@/alias"
+import { thirdParty } from "zebra"
+import { shared } from "@mapachess/shared"
+
+export const element = <div className="text-white flex px-2" />
+export const classes = cx("text-white flex px-2")

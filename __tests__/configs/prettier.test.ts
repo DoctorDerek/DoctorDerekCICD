@@ -1,24 +1,57 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempDisposableSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdtempDisposableSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { format } from "prettier"
-import { expect, it } from "vitest"
+import ts from "typescript"
+import { assert, expect, it } from "vitest"
 import createPrettierConfig from "doctorderek-cicd/prettier/application"
+import linkProvider from "./linkProvider"
 
-const source = `import "./setup"
-import { local } from "./local"
-import { alias } from "@/alias"
-import { thirdParty } from "zebra"
-import { shared } from "@mapachess/shared"
+const fixtures = new URL("../fixtures/configs/prettier/", import.meta.url)
+const source = readFileSync(
+  new URL("application.tsx.fixture", fixtures),
+  "utf8",
+)
+const workspace = ["@mapachess/shared", "shared"]
+const external = ["zebra", "thirdParty"]
+const sortedClasses = "flex px-2 text-white"
 
-export const element = <div className="text-white flex px-2" />
-export const classes = cx("text-white flex px-2")
-`
-
-const workspace = 'import { shared } from "@mapachess/shared"'
-const external = 'import { thirdParty } from "zebra"'
+function inspectCard(output: string) {
+  const { statements } = ts.createSourceFile(
+    "card.tsx",
+    output,
+    ts.ScriptTarget.Latest,
+  )
+  const imports = statements
+    .filter(ts.isImportDeclaration)
+    .map(({ moduleSpecifier, importClause }) => {
+      assert(ts.isStringLiteral(moduleSpecifier))
+      if (!importClause) return [moduleSpecifier.text]
+      const { namedBindings } = importClause
+      assert(namedBindings && ts.isNamedImports(namedBindings))
+      return [
+        moduleSpecifier.text,
+        ...namedBindings.elements.map(({ name }) => name.text),
+      ]
+    })
+  const [element, classes] = statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations)
+  const jsx = element.initializer
+  assert(jsx && ts.isJsxSelfClosingElement(jsx))
+  const [attribute] = jsx.attributes.properties
+  assert(ts.isJsxAttribute(attribute) && ts.isIdentifier(attribute.name))
+  expect(attribute.name.text).toBe("className")
+  assert(attribute.initializer && ts.isStringLiteral(attribute.initializer))
+  const call = classes.initializer
+  assert(call && ts.isCallExpression(call) && ts.isIdentifier(call.expression))
+  expect(call.expression.text).toBe("cx")
+  const [argument] = call.arguments
+  assert(ts.isStringLiteral(argument))
+  return { imports, className: attribute.initializer.text, cx: argument.text }
+}
 
 it.each([
   { profile: "application", options: {}, sortCx: false, groupWorkspace: false },
@@ -44,17 +77,17 @@ it.each([
       const config = createPrettierConfig(options)
       config.parser = "typescript"
       const output = await format(source, config)
-      expect(output.split("\n").slice(0, 5)).toEqual([
-        'import "./setup"',
-        groupWorkspace ? external : workspace,
-        groupWorkspace ? workspace : external,
-        'import { alias } from "@/alias"',
-        'import { local } from "./local"',
-      ])
-      expect(output).toContain('className="flex px-2 text-white"')
-      expect(output).toContain(
-        sortCx ? 'cx("flex px-2 text-white")' : 'cx("text-white flex px-2")',
-      )
+      expect(inspectCard(output)).toEqual({
+        imports: [
+          ["./setup"],
+          groupWorkspace ? external : workspace,
+          groupWorkspace ? workspace : external,
+          ["@/alias", "alias"],
+          ["./local", "local"],
+        ],
+        className: sortedClasses,
+        cx: sortCx ? sortedClasses : "text-white flex px-2",
+      })
       expect(await format(output, config)).toBe(output)
     } finally {
       process.chdir(original)
@@ -64,10 +97,10 @@ it.each([
 
 it("loads the preset in the CLI without optional Ember or Oxc plugins", async () => {
   using caller = mkdtempDisposableSync(join(tmpdir(), "prettier-cli-"))
-  const preset = import.meta.resolve("doctorderek-cicd/prettier/application")
-  writeFileSync(
+  linkProvider(caller.path)
+  copyFileSync(
+    new URL("cliConfig.mjs", fixtures),
     join(caller.path, "prettier.config.mjs"),
-    `import create from "${preset}"\nexport default create({ sortCx: true })`,
   )
   const cli = fileURLToPath(import.meta.resolve("prettier/bin/prettier.cjs"))
   const output = execFileSync(
@@ -89,7 +122,8 @@ it("detects the loss of import sorting even when Tailwind and a second pass succ
   config.parser = "typescript"
   config.plugins = config.plugins?.slice(-1)
   const output = await format(source, config)
-  expect(output).toContain('className="flex px-2 text-white"')
+  const card = inspectCard(output)
+  expect(card.className).toBe(sortedClasses)
   expect(await format(output, config)).toBe(output)
-  expect(output.split("\n")[1]).toBe('import { local } from "./local"')
+  expect(card.imports[1]).toEqual(["./local", "local"])
 })
