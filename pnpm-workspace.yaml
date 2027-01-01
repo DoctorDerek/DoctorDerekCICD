@@ -1,9 +1,6 @@
 packages:
   - .
 
-allowBuilds:
-  esbuild: true
-
 overrides:
   "@typescript-eslint/typescript-estree@8.67.0>minimatch": "11.0.4"
   "brace-expansion@>=1.0.0 <1.1.21": "1.1.21"
