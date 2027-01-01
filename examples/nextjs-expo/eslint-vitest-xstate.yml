@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   quality:
-    uses: DoctorDerek/DoctorDerekCICD/.github/workflows/eslint-vitest-xstate.yml@16177a24dcc09bfab6d233e590ca797b72550ec9
+    uses: DoctorDerek/DoctorDerekCICD/.github/workflows/eslint-vitest-xstate.yml@76f73f0638b745eaad6ab23dc04dc626939ee02f
     with:
       typecheck-command: pnpm typecheck
       vitest-command: pnpm test:coverage --continue=dependencies-successful

@@ -17,6 +17,6 @@ concurrency:
 
 jobs:
   lighthouse:
-    uses: DoctorDerek/DoctorDerekCICD/.github/workflows/lighthouse.yml@aaad95bfc58b4af8b6477cff726153e8e885f857
+    uses: DoctorDerek/DoctorDerekCICD/.github/workflows/lighthouse.yml@76f73f0638b745eaad6ab23dc04dc626939ee02f
     with:
       production-url: https://www.doctorderek.com/
