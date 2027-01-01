@@ -450,7 +450,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: DoctorDerek/DoctorDerekCICD
-          ref: cca680e56d511347760dc60f1eead3d33df8d68a
+          ref: b91126190a155e5381b8b62d40ace19a24adee80
           path: .portfolio-ci
           persist-credentials: false
 
@@ -463,6 +463,7 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .portfolio-ci/.node-version
+          check-latest: true
           cache: pnpm
           cache-dependency-path: .portfolio-ci/pnpm-lock.yaml
 
