@@ -17,6 +17,9 @@ The shared implementation was merged in [DoctorDerekCICD PR #2](https://github.c
 | Shared TypeScript lint coverage helper                                                                      | `a0f8ec00163df9c276c5bf75d4801fa8b2ed82b9` |
 | Quality workflow with TypeScript lint coverage                                                              | `28018031ea1409487e9919b0c62dd58602a3e649` |
 | Lighthouse workflow with unaffected project detection                                                       | `aaad95bfc58b4af8b6477cff726153e8e885f857` |
+| XState and Lighthouse reporting source                                                                      | `b91126190a155e5381b8b62d40ace19a24adee80` |
+| Quality and Lighthouse workflows with Node 26 reporting                                                     | `76f73f0638b745eaad6ab23dc04dc626939ee02f` |
+| Reporting examples for [Next.js](examples/nextjs) and [Next.js + Expo](examples/nextjs-expo)                | `042f21f8a92c635cae72df438f612d4c2662cbb3` |
 
 The first four commits record the initial integration. The Playwright contract below replaces that revision's full-command input; the current Playwright examples pin the implementation of the new contract. The quality examples include the TypeScript lint coverage guard. Existing consumers stay on their selected immutable revision until they explicitly adopt a reviewed update. The workflows pin their shared helper checkout; consumers do not need a separate helper-version input. Retain the full workflow SHA in each caller.
 
@@ -315,6 +318,8 @@ Deployment failures and errors still fail immediately. Other inactive statuses a
 Preserve the existing retention and cancellation behavior. The workflows retain ordinary coverage, Playwright, XState, and complete Lighthouse artifacts for 14 days.
 
 ## Verification
+
+XState and Lighthouse use the runtime and frozen lockfile in `.portfolio-ci`. Application checks keep the caller’s runtime. On Windows, both layouts passed repeat installs, XState comparisons against application history and Lighthouse report preparation from fixtures with Node 26.15.1 and pnpm 12.31.0. Verify hosted reporting and Pages publication in the adopting repository.
 
 The shared repository’s [checks](https://github.com/DoctorDerek/DoctorDerekCICD/actions/workflows/verify.yml) run formatting, ESLint, TypeScript, and helper tests on PRs and `main`, then upload helper coverage to Codecov. They do not deploy a website or run consumer application tests.
 
