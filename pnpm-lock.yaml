@@ -1,3 +1,228 @@
+---
+lockfileVersion: "9.0"
+
+importers:
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.31.0
+        version: 12.31.0
+
+packages:
+  "@pnpm/exe.android-arm64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-myc3sYU2sGtWKwjdAGNvrC0WnKivnc7DQATat9uV09EhvHV42u5hzbD6E261g51cTYsLBLlWPi0c6Tk9iRmjfw==,
+      }
+    cpu: [arm64]
+    os: [android]
+
+  "@pnpm/exe.android-x64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-wa9e51sHh04Ug2HlLRJLVIPHeVoq0NyLQuti7/9PZGTrVlxZSfMh/z1+x1QXUWuxV44bgPnyvmYL3PL7T+QYpw==,
+      }
+    cpu: [x64]
+    os: [android]
+
+  "@pnpm/exe.darwin-arm64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-3lh5EZ3/x7mqcmhMcPeQNesUEP7cshw/xi2hiC7Agsv0MtFXaDuEYXSBafADmVjh04zKNQSbDoM3sLvnujHSiw==,
+      }
+    cpu: [arm64]
+    os: [darwin]
+
+  "@pnpm/exe.darwin-x64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-n42JtIdYRR2a+hjSscRH18q0igZPhr5mX8DOyRpRBX48pRwgRftlarqQwZZQ4etadE17+NHJX3rlS77940fWCQ==,
+      }
+    cpu: [x64]
+    os: [darwin]
+
+  "@pnpm/exe.freebsd-x64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-7j5KJQBz5rlB4lmHP4IKdd598kUDSzyETEW7pUHMcqHTO5Ofwt461b4S8D0H4p2BNqL9k8PyYGJffl7elb+hZQ==,
+      }
+    cpu: [x64]
+    os: [freebsd]
+
+  "@pnpm/exe.linux-arm64-musl@12.31.0":
+    resolution:
+      {
+        integrity: sha512-LNjpKM5x3Nu2LqIHfn1QBD6CssAPcpUeOlnwPW8+hTEl9SXm+X0GIm749YiI4e8ZEKCvUgnkJCtNjA3CRCMAlg==,
+      }
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  "@pnpm/exe.linux-arm64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-zsHXvsTqMDcydOY6DGD4JeNqWJD74IGPk+UodofXCAqBQza1BKnatmJJgoryqP6Mspnc4+cIdGXSlykB4mwbHg==,
+      }
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  "@pnpm/exe.linux-loong64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-3t6Kf8E0i2BGAfuZrlDhW+ss66MhtCMvS0wN8F50FD/Mj6v/TjoVVnC0NW2XOYvjDDPIGnAcE18nYeHQQqo80w==,
+      }
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  "@pnpm/exe.linux-ppc64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-vThFJ1mSUaT0XpBKDk4/TPLU2pKI0KBH1psQx755ulvv5kQKBrzHbibSEV9+2FBIsAse/ZUELb5/Hf7sfvdNLQ==,
+      }
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  "@pnpm/exe.linux-riscv64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-hbwxUdpoAvwvS4hGAXgKeaTZobHvE5UpuaMkuEN58x7hwAN/WgG0vm5kATtvfm0YCP+0lS0xn0u9QHrsyCFYzQ==,
+      }
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  "@pnpm/exe.linux-s390x@12.31.0":
+    resolution:
+      {
+        integrity: sha512-El49fqB5a4pHQXIf4eX+OzWb7+3ehVbiWBAkLp2eZVr3NDPbacR+2L8sC01nk+iljtypSTzOQcIxapMZuzV2Aw==,
+      }
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  "@pnpm/exe.linux-x64-musl@12.31.0":
+    resolution:
+      {
+        integrity: sha512-50WiKd0HLE2qx21OzK+l1WBGOxJJlyE7d/Cg++UH6WLxIxptK7RNbHbF7pgz0qXtOtZP5pUKLf/W1CpK3iRlMg==,
+      }
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  "@pnpm/exe.linux-x64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-FbXjzFxWxRxmNgeD6M6/YIHQuA+z3/hyvlPqCvrfe8aN0vekv+QUp7FrutIwqd2iqhOSuZWQHCTulRdCV/Qz6g==,
+      }
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  "@pnpm/exe.netbsd-x64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-9ZUyCb9MhLbHXiug3cxupBccda4n8OBFzOEfEe50tC2DUmS6lrfpeznHsi0k5DrNMpW9zuQs46/dGoRnUdl1oQ==,
+      }
+    cpu: [x64]
+    os: [netbsd]
+
+  "@pnpm/exe.win32-arm64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-wb17+z33doGg4urel6mlxqF+DeA7nuD05fgtRrXt+zDZeXDkyReEh5t16S4SiKt9bPcixhRO2CcxXkSlvpSkHA==,
+      }
+    cpu: [arm64]
+    os: [win32]
+
+  "@pnpm/exe.win32-x64@12.31.0":
+    resolution:
+      {
+        integrity: sha512-Nhj88NukbtfxL4tkH7S050ALVyNWASRIUnWaWccd4QRcDEansWbirYajrm/FeZt+VLz4gmi9lUGNi78wl0vT6Q==,
+      }
+    cpu: [x64]
+    os: [win32]
+
+  pnpm@12.31.0:
+    resolution:
+      {
+        integrity: sha512-kM3+6MZe+YIIFSUmk7DKFNFrsVKD+1cp2Cs33DPEb2mg3CU5wMyop/c3paHiCjUdYwYRzggJUE+CTap+NvS50A==,
+      }
+    engines: { node: ">=18" }
+    hasBin: true
+
+snapshots:
+  "@pnpm/exe.android-arm64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.android-x64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.darwin-arm64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.darwin-x64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.freebsd-x64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-arm64-musl@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-arm64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-loong64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-ppc64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-riscv64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-s390x@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-x64-musl@12.31.0":
+    optional: true
+
+  "@pnpm/exe.linux-x64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.netbsd-x64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.win32-arm64@12.31.0":
+    optional: true
+
+  "@pnpm/exe.win32-x64@12.31.0":
+    optional: true
+
+  pnpm@12.31.0:
+    optionalDependencies:
+      "@pnpm/exe.android-arm64": 12.31.0
+      "@pnpm/exe.android-x64": 12.31.0
+      "@pnpm/exe.darwin-arm64": 12.31.0
+      "@pnpm/exe.darwin-x64": 12.31.0
+      "@pnpm/exe.freebsd-x64": 12.31.0
+      "@pnpm/exe.linux-arm64": 12.31.0
+      "@pnpm/exe.linux-arm64-musl": 12.31.0
+      "@pnpm/exe.linux-loong64": 12.31.0
+      "@pnpm/exe.linux-ppc64": 12.31.0
+      "@pnpm/exe.linux-riscv64": 12.31.0
+      "@pnpm/exe.linux-s390x": 12.31.0
+      "@pnpm/exe.linux-x64": 12.31.0
+      "@pnpm/exe.linux-x64-musl": 12.31.0
+      "@pnpm/exe.netbsd-x64": 12.31.0
+      "@pnpm/exe.win32-arm64": 12.31.0
+      "@pnpm/exe.win32-x64": 12.31.0
+
+---
 lockfileVersion: "9.0"
 
 settings:
@@ -19,7 +244,7 @@ importers:
     dependencies:
       "@ianvs/prettier-plugin-sort-imports":
         specifier: ^4
-        version: 4.7.1(prettier@3.9.6)
+        version: 4.7.1(prettier@3.9.6)(supports-color@7.2.0)
       "@types/http-cache-semantics":
         specifier: ^4
         version: 4.2.0
@@ -31,26 +256,26 @@ importers:
         version: 2.7.0
       prettier-plugin-tailwindcss:
         specifier: ^0.8.1
-        version: 0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.6))(prettier@3.9.6)
+        version: 0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.6)(supports-color@7.2.0))(prettier@3.9.6)
     devDependencies:
       "@playwright/test":
         specifier: ^1
         version: 1.64.0
       "@types/node":
-        specifier: ^24
-        version: 24.13.2
+        specifier: ^26
+        version: 26.6.12
       "@vitest/coverage-v8":
         specifier: ^5
         version: 5.1.2(vitest@5.1.2)
       chrome-launcher:
         specifier: ^1
-        version: 1.2.1
+        version: 1.2.1(supports-color@7.2.0)
       eslint:
         specifier: ^9
-        version: 9.39.4(jiti@2.7.0)
+        version: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       lighthouse:
         specifier: ^13
-        version: 13.4.1(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(yauzl@2.10.0)
+        version: 13.4.1(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(supports-color@7.2.0)
       prettier:
         specifier: ^3
         version: 3.9.6
@@ -59,10 +284,10 @@ importers:
         version: 6.0.3
       typescript-eslint:
         specifier: ^8
-        version: 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
+        version: 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       vitest:
         specifier: ^5
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@5.1.2)(vite@8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.1.6(@types/node@26.6.12)(jiti@2.7.0))
 
 packages:
   "@apm-js-collab/code-transformer-bundler-plugins@0.7.4":
@@ -381,12 +606,6 @@ packages:
         integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==,
       }
     engines: { node: ">=6.0.0" }
-
-  "@jridgewell/source-map@0.3.11":
-    resolution:
-      {
-        integrity: sha512-ZMp1V8ZFcPG5dIWnQLr3NSI1MiCU7UETdS/A0G8V/XWHvJv3ZsFqutJn1Y5RPmAPX6F3BiE397OqveU/9NCuIA==,
-      }
 
   "@jridgewell/sourcemap-codec@1.5.5":
     resolution:
@@ -764,10 +983,10 @@ packages:
         integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==,
       }
 
-  "@types/node@24.13.2":
+  "@types/node@26.6.12":
     resolution:
       {
-        integrity: sha512-fRa09kZTgu8o71KFcDjUFuc7F+dEbZYZmkI0mg5YBTRs0yMKjYHsq/c0urDKeDb+D5qVgXOdFcuu+DZPKOITwA==,
+        integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==,
       }
 
   "@typescript-eslint/eslint-plugin@8.67.0":
@@ -921,14 +1140,6 @@ packages:
     engines: { node: ">=0.4.0" }
     hasBin: true
 
-  acorn@8.18.0:
-    resolution:
-      {
-        integrity: sha512-lGq+9yr1/GuAWaVYIHRjvvySG5/4VfKIvC8EWxStPdcDh/Ka7FG3twP6v4d5BkravUilhIAsG4Qj83t02LWUPQ==,
-      }
-    engines: { node: ">=0.4.0" }
-    hasBin: true
-
   ajv@6.15.0:
     resolution:
       {
@@ -1035,18 +1246,6 @@ packages:
       }
     engines: { node: 20 || >=22 }
 
-  buffer-crc32@0.2.13:
-    resolution:
-      {
-        integrity: sha512-VO9Ht/+p3SN7SKWqcrgEzjGbRSJYTx+Q1pTQC0wrWqHx0vpJraQ6GtHx8tvcg1rlK1byhU5gccxgOgj7B0TDkQ==,
-      }
-
-  buffer-from@1.1.2:
-    resolution:
-      {
-        integrity: sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==,
-      }
-
   callsites@3.1.0:
     resolution:
       {
@@ -1116,12 +1315,6 @@ packages:
     resolution:
       {
         integrity: sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==,
-      }
-
-  commander@2.20.3:
-    resolution:
-      {
-        integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==,
       }
 
   concat-map@0.0.1:
@@ -1358,12 +1551,6 @@ packages:
     resolution:
       {
         integrity: sha512-DCXu6Ifhqcks7TZKY3Hxp3y6qphY5SJZmrWMDrKcERSOXWQdMhU9Ig/PYrzyw/ul9jOIyh0N4M0tbC5hodg8dw==,
-      }
-
-  fd-slicer@1.1.0:
-    resolution:
-      {
-        integrity: sha512-cE1qsB/VwyQozZ+q1dGxR8LBYNZeofhEdUNGSMbQD3Gw2lAzX9Zb3uIU6Ebc/Fmyjo9AWWfnn0AUCHqtevs/8g==,
       }
 
   fdir@6.5.0:
@@ -1934,12 +2121,6 @@ packages:
       }
     engines: { node: ">=8" }
 
-  pend@1.2.0:
-    resolution:
-      {
-        integrity: sha512-F3asv42UuXchdzt+xXqfW1OGlVBe+mxa2mqI0pg5yAHZPvFmY3Y6drSf/GQ1A86WgWEN9Kzh/WrgKa6iGcHXLg==,
-      }
-
   picocolors@1.1.1:
     resolution:
       {
@@ -2141,12 +2322,6 @@ packages:
       }
     engines: { node: ">=0.10.0" }
 
-  source-map-support@0.5.21:
-    resolution:
-      {
-        integrity: sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==,
-      }
-
   source-map@0.6.1:
     resolution:
       {
@@ -2227,14 +2402,6 @@ packages:
         integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==,
       }
     engines: { node: ">=8" }
-
-  terser@5.49.0:
-    resolution:
-      {
-        integrity: sha512-SNiDnXyHSrxVcIOtVbULzcTmniUiwcV7Nwdyj1twVubeTmbjoa8p69KKDpfkdoOavuM4/GRm1+ykI8qqnavHoA==,
-      }
-    engines: { node: ">=10" }
-    hasBin: true
 
   third-party-web@0.29.2:
     resolution:
@@ -2335,10 +2502,10 @@ packages:
     engines: { node: ">=14.17" }
     hasBin: true
 
-  undici-types@7.18.2:
+  undici-types@8.9.0:
     resolution:
       {
-        integrity: sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w==,
+        integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==,
       }
 
   uri-js@4.4.1:
@@ -2410,7 +2577,6 @@ packages:
       "@vitest/coverage-istanbul": 5.1.2
       "@vitest/coverage-v8": 5.1.2
       "@vitest/ui": 5.1.2
-      happy-dom: "*"
       jsdom: "*"
       vite: 8.1.6
     peerDependenciesMeta:
@@ -2431,8 +2597,6 @@ packages:
       "@vitest/coverage-v8":
         optional: true
       "@vitest/ui":
-        optional: true
-      happy-dom:
         optional: true
       jsdom:
         optional: true
@@ -2564,12 +2728,6 @@ packages:
       }
     engines: { node: ^20.19.0 || ^22.12.0 || >=23 }
 
-  yauzl@2.10.0:
-    resolution:
-      {
-        integrity: sha512-p4a9I6X6nu6IhoGmBqAcbJy1mlC4j27vEPZX9F4L4/vZT3Lyq1VkFHw/V/PUcB9Buo+DG3iHkT0x3Qya58zc3g==,
-      }
-
   yocto-queue@0.1.0:
     resolution:
       {
@@ -2600,10 +2758,10 @@ snapshots:
       semifies: 1.0.0
       source-map: 0.6.1
 
-  "@apm-js-collab/tracing-hooks@0.13.0":
+  "@apm-js-collab/tracing-hooks@0.13.0(supports-color@7.2.0)":
     dependencies:
       "@apm-js-collab/code-transformer": 0.18.1
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       module-details-from-path: 1.0.4
     transitivePeerDependencies:
       - supports-color
@@ -2646,7 +2804,7 @@ snapshots:
       "@babel/parser": 7.29.21
       "@babel/types": 7.29.20
 
-  "@babel/traverse@7.29.20":
+  "@babel/traverse@7.29.20(supports-color@7.2.0)":
     dependencies:
       "@babel/code-frame": 7.29.20
       "@babel/generator": 7.29.21
@@ -2654,7 +2812,7 @@ snapshots:
       "@babel/parser": 7.29.21
       "@babel/template": 7.29.17
       "@babel/types": 7.29.20
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -2686,22 +2844,22 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  "@eslint-community/eslint-utils@4.10.1(eslint@9.39.4(jiti@2.7.0))":
+  "@eslint-community/eslint-utils@4.10.1(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))":
     dependencies:
-      eslint: 9.39.4(jiti@2.7.0)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       eslint-visitor-keys: 3.4.3
 
-  "@eslint-community/eslint-utils@4.9.1(eslint@9.39.4(jiti@2.7.0))":
+  "@eslint-community/eslint-utils@4.9.1(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))":
     dependencies:
-      eslint: 9.39.4(jiti@2.7.0)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       eslint-visitor-keys: 3.4.3
 
   "@eslint-community/regexpp@4.12.2": {}
 
-  "@eslint/config-array@0.21.2":
+  "@eslint/config-array@0.21.2(supports-color@7.2.0)":
     dependencies:
       "@eslint/object-schema": 2.1.7
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       minimatch: 3.1.5
     transitivePeerDependencies:
       - supports-color
@@ -2714,10 +2872,10 @@ snapshots:
     dependencies:
       "@types/json-schema": 7.0.15
 
-  "@eslint/eslintrc@3.3.5":
+  "@eslint/eslintrc@3.3.5(supports-color@7.2.0)":
     dependencies:
       ajv: 6.15.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       espree: 10.4.0
       globals: 14.0.0
       ignore: 5.3.2
@@ -2779,11 +2937,11 @@ snapshots:
 
   "@humanwhocodes/retry@0.4.3": {}
 
-  "@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.6)":
+  "@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.6)(supports-color@7.2.0)":
     dependencies:
       "@babel/generator": 7.29.21
       "@babel/parser": 7.29.7
-      "@babel/traverse": 7.29.20
+      "@babel/traverse": 7.29.20(supports-color@7.2.0)
       "@babel/types": 7.29.7
       prettier: 3.9.6
       semver: 7.8.5
@@ -2798,12 +2956,6 @@ snapshots:
       "@jridgewell/trace-mapping": 0.3.31
 
   "@jridgewell/resolve-uri@3.1.2": {}
-
-  "@jridgewell/source-map@0.3.11":
-    dependencies:
-      "@jridgewell/gen-mapping": 0.3.13
-      "@jridgewell/trace-mapping": 0.3.31
-    optional: true
 
   "@jridgewell/sourcemap-codec@1.5.5": {}
 
@@ -2832,12 +2984,12 @@ snapshots:
       "@opentelemetry/api": 1.9.1
       "@opentelemetry/semantic-conventions": 1.43.0
 
-  "@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1)":
+  "@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1)(supports-color@7.2.0)":
     dependencies:
       "@opentelemetry/api": 1.9.1
       "@opentelemetry/api-logs": 0.220.0
       import-in-the-middle: 3.3.3
-      require-in-the-middle: 8.0.1
+      require-in-the-middle: 8.0.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -2875,12 +3027,10 @@ snapshots:
     dependencies:
       playwright: 1.64.0
 
-  "@puppeteer/browsers@3.2.6(yauzl@2.10.0)":
+  "@puppeteer/browsers@3.2.6":
     dependencies:
       modern-tar: 0.8.6
       yargs: 18.1.0
-    optionalDependencies:
-      yauzl: 2.10.0
 
   "@rolldown/binding-android-arm64@1.1.5":
     optional: true
@@ -2939,7 +3089,7 @@ snapshots:
     dependencies:
       "@sentry/conventions": 0.16.0
 
-  "@sentry/node-core@10.70.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.10.0(@opentelemetry/api@1.9.1))":
+  "@sentry/node-core@10.70.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@opentelemetry/sdk-trace-base@2.10.0(@opentelemetry/api@1.9.1))":
     dependencies:
       "@sentry/conventions": 0.16.0
       "@sentry/core": 10.70.0
@@ -2948,19 +3098,19 @@ snapshots:
     optionalDependencies:
       "@opentelemetry/api": 1.9.1
       "@opentelemetry/core": 2.10.0(@opentelemetry/api@1.9.1)
-      "@opentelemetry/instrumentation": 0.220.0(@opentelemetry/api@1.9.1)
+      "@opentelemetry/instrumentation": 0.220.0(@opentelemetry/api@1.9.1)(supports-color@7.2.0)
       "@opentelemetry/sdk-trace-base": 2.10.0(@opentelemetry/api@1.9.1)
 
-  "@sentry/node@10.70.0(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))":
+  "@sentry/node@10.70.0(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(supports-color@7.2.0)":
     dependencies:
       "@opentelemetry/api": 1.9.1
-      "@opentelemetry/instrumentation": 0.220.0(@opentelemetry/api@1.9.1)
+      "@opentelemetry/instrumentation": 0.220.0(@opentelemetry/api@1.9.1)(supports-color@7.2.0)
       "@opentelemetry/sdk-trace-base": 2.10.0(@opentelemetry/api@1.9.1)
       "@sentry/conventions": 0.16.0
       "@sentry/core": 10.70.0
-      "@sentry/node-core": 10.70.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.10.0(@opentelemetry/api@1.9.1))
+      "@sentry/node-core": 10.70.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(@opentelemetry/instrumentation@0.220.0(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@opentelemetry/sdk-trace-base@2.10.0(@opentelemetry/api@1.9.1))
       "@sentry/opentelemetry": 10.70.0(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.10.0(@opentelemetry/api@1.9.1))
-      "@sentry/server-utils": 10.70.0
+      "@sentry/server-utils": 10.70.0(supports-color@7.2.0)
       import-in-the-middle: 3.3.3
     transitivePeerDependencies:
       - "@opentelemetry/core"
@@ -2975,10 +3125,10 @@ snapshots:
       "@sentry/conventions": 0.16.0
       "@sentry/core": 10.70.0
 
-  "@sentry/server-utils@10.70.0":
+  "@sentry/server-utils@10.70.0(supports-color@7.2.0)":
     dependencies:
       "@apm-js-collab/code-transformer-bundler-plugins": 0.7.4
-      "@apm-js-collab/tracing-hooks": 0.13.0
+      "@apm-js-collab/tracing-hooks": 0.13.0(supports-color@7.2.0)
       "@sentry/conventions": 0.16.0
       "@sentry/core": 10.70.0
       meriyah: 6.1.4
@@ -3003,19 +3153,19 @@ snapshots:
 
   "@types/json-schema@7.0.15": {}
 
-  "@types/node@24.13.2":
+  "@types/node@26.6.12":
     dependencies:
-      undici-types: 7.18.2
+      undici-types: 8.9.0
 
-  "@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3))(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)":
+  "@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)":
     dependencies:
       "@eslint-community/regexpp": 4.12.2
-      "@typescript-eslint/parser": 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
+      "@typescript-eslint/parser": 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       "@typescript-eslint/scope-manager": 8.67.0
-      "@typescript-eslint/type-utils": 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
-      "@typescript-eslint/utils": 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
+      "@typescript-eslint/type-utils": 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      "@typescript-eslint/utils": 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       "@typescript-eslint/visitor-keys": 8.67.0
-      eslint: 9.39.4(jiti@2.7.0)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       ignore: 7.0.6
       natural-compare: 1.4.0
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -3023,23 +3173,23 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  "@typescript-eslint/parser@8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)":
+  "@typescript-eslint/parser@8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)":
     dependencies:
       "@typescript-eslint/scope-manager": 8.67.0
       "@typescript-eslint/types": 8.67.0
-      "@typescript-eslint/typescript-estree": 8.67.0(typescript@6.0.3)
+      "@typescript-eslint/typescript-estree": 8.67.0(supports-color@7.2.0)(typescript@6.0.3)
       "@typescript-eslint/visitor-keys": 8.67.0
-      debug: 4.4.3
-      eslint: 9.39.4(jiti@2.7.0)
+      debug: 4.4.3(supports-color@7.2.0)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
-  "@typescript-eslint/project-service@8.67.0(typescript@6.0.3)":
+  "@typescript-eslint/project-service@8.67.0(supports-color@7.2.0)(typescript@6.0.3)":
     dependencies:
       "@typescript-eslint/tsconfig-utils": 8.67.0(typescript@6.0.3)
       "@typescript-eslint/types": 8.67.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
@@ -3053,13 +3203,13 @@ snapshots:
     dependencies:
       typescript: 6.0.3
 
-  "@typescript-eslint/type-utils@8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)":
+  "@typescript-eslint/type-utils@8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)":
     dependencies:
       "@typescript-eslint/types": 8.67.0
-      "@typescript-eslint/typescript-estree": 8.67.0(typescript@6.0.3)
-      "@typescript-eslint/utils": 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
-      debug: 4.4.3
-      eslint: 9.39.4(jiti@2.7.0)
+      "@typescript-eslint/typescript-estree": 8.67.0(supports-color@7.2.0)(typescript@6.0.3)
+      "@typescript-eslint/utils": 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      debug: 4.4.3(supports-color@7.2.0)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       ts-api-utils: 2.5.0(typescript@6.0.3)
       typescript: 6.0.3
     transitivePeerDependencies:
@@ -3067,13 +3217,13 @@ snapshots:
 
   "@typescript-eslint/types@8.67.0": {}
 
-  "@typescript-eslint/typescript-estree@8.67.0(typescript@6.0.3)":
+  "@typescript-eslint/typescript-estree@8.67.0(supports-color@7.2.0)(typescript@6.0.3)":
     dependencies:
-      "@typescript-eslint/project-service": 8.67.0(typescript@6.0.3)
+      "@typescript-eslint/project-service": 8.67.0(supports-color@7.2.0)(typescript@6.0.3)
       "@typescript-eslint/tsconfig-utils": 8.67.0(typescript@6.0.3)
       "@typescript-eslint/types": 8.67.0
       "@typescript-eslint/visitor-keys": 8.67.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       minimatch: 11.0.4
       semver: 7.8.5
       tinyglobby: 0.2.17
@@ -3082,13 +3232,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  "@typescript-eslint/utils@8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)":
+  "@typescript-eslint/utils@8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)":
     dependencies:
-      "@eslint-community/eslint-utils": 4.10.1(eslint@9.39.4(jiti@2.7.0))
+      "@eslint-community/eslint-utils": 4.10.1(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))
       "@typescript-eslint/scope-manager": 8.67.0
       "@typescript-eslint/types": 8.67.0
-      "@typescript-eslint/typescript-estree": 8.67.0(typescript@6.0.3)
-      eslint: 9.39.4(jiti@2.7.0)
+      "@typescript-eslint/typescript-estree": 8.67.0(supports-color@7.2.0)(typescript@6.0.3)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
@@ -3108,7 +3258,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@5.1.2)(vite@8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0))
+      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.1.6(@types/node@26.6.12)(jiti@2.7.0))
 
   "@vitest/istanbul-lib-coverage@2.1.1": {}
 
@@ -3116,14 +3266,14 @@ snapshots:
     dependencies:
       "@vitest/istanbul-lib-coverage": 2.1.1
 
-  "@vitest/mocker@5.1.2(vite@8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0))":
+  "@vitest/mocker@5.1.2(vite@8.1.6(@types/node@26.6.12)(jiti@2.7.0))":
     dependencies:
       "@jridgewell/trace-mapping": 0.3.31
       "@vitest/spy": 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0)
+      vite: 8.1.6(@types/node@26.6.12)(jiti@2.7.0)
 
   "@vitest/spy@5.1.2": {}
 
@@ -3132,9 +3282,6 @@ snapshots:
       acorn: 8.17.0
 
   acorn@8.17.0: {}
-
-  acorn@8.18.0:
-    optional: true
 
   ajv@6.15.0:
     dependencies:
@@ -3187,12 +3334,6 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  buffer-crc32@0.2.13:
-    optional: true
-
-  buffer-from@1.1.2:
-    optional: true
-
   callsites@3.1.0: {}
 
   chai@6.3.0: {}
@@ -3202,12 +3343,12 @@ snapshots:
       ansi-styles: 4.3.0
       supports-color: 7.2.0
 
-  chrome-launcher@1.2.1:
+  chrome-launcher@1.2.1(supports-color@7.2.0):
     dependencies:
-      "@types/node": 24.13.2
+      "@types/node": 26.6.12
       escape-string-regexp: 4.0.0
       is-wsl: 2.2.0
-      lighthouse-logger: 2.0.2
+      lighthouse-logger: 2.0.2(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -3237,9 +3378,6 @@ snapshots:
 
   color-name@1.1.4: {}
 
-  commander@2.20.3:
-    optional: true
-
   concat-map@0.0.1: {}
 
   configstore@7.1.0:
@@ -3257,9 +3395,11 @@ snapshots:
 
   csp_evaluator@1.1.8: {}
 
-  debug@4.4.3:
+  debug@4.4.3(supports-color@7.2.0):
     dependencies:
       ms: 2.1.3
+    optionalDependencies:
+      supports-color: 7.2.0
 
   decimal.js@10.6.0: {}
 
@@ -3305,14 +3445,14 @@ snapshots:
 
   eslint-visitor-keys@5.0.1: {}
 
-  eslint@9.39.4(jiti@2.7.0):
+  eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0):
     dependencies:
-      "@eslint-community/eslint-utils": 4.9.1(eslint@9.39.4(jiti@2.7.0))
+      "@eslint-community/eslint-utils": 4.9.1(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))
       "@eslint-community/regexpp": 4.12.2
-      "@eslint/config-array": 0.21.2
+      "@eslint/config-array": 0.21.2(supports-color@7.2.0)
       "@eslint/config-helpers": 0.4.2
       "@eslint/core": 0.17.0
-      "@eslint/eslintrc": 3.3.5
+      "@eslint/eslintrc": 3.3.5(supports-color@7.2.0)
       "@eslint/js": 9.39.4
       "@eslint/plugin-kit": 0.4.1
       "@humanfs/node": 0.16.8
@@ -3322,7 +3462,7 @@ snapshots:
       ajv: 6.15.0
       chalk: 4.1.2
       cross-spawn: 7.0.6
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
@@ -3375,11 +3515,6 @@ snapshots:
   fast-json-stable-stringify@2.1.0: {}
 
   fast-levenshtein@2.0.6: {}
-
-  fd-slicer@1.1.0:
-    dependencies:
-      pend: 1.2.0
-    optional: true
 
   fdir@6.5.0(picomatch@4.0.5):
     optionalDependencies:
@@ -3497,21 +3632,21 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
-  lighthouse-logger@2.0.2:
+  lighthouse-logger@2.0.2(supports-color@7.2.0):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       marky: 1.3.0
     transitivePeerDependencies:
       - supports-color
 
   lighthouse-stack-packs@1.12.3: {}
 
-  lighthouse@13.4.1(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(yauzl@2.10.0):
+  lighthouse@13.4.1(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(supports-color@7.2.0):
     dependencies:
       "@paulirish/trace_engine": 0.0.65
-      "@sentry/node": 10.70.0(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))
+      "@sentry/node": 10.70.0(@opentelemetry/core@2.10.0(@opentelemetry/api@1.9.1))(supports-color@7.2.0)
       axe-core: 4.13.0
-      chrome-launcher: 1.2.1
+      chrome-launcher: 1.2.1(supports-color@7.2.0)
       configstore: 7.1.0
       csp_evaluator: 1.1.8
       devtools-protocol: 0.0.1663043
@@ -3520,12 +3655,12 @@ snapshots:
       intl-messageformat: 10.7.18
       jpeg-js: 0.4.4
       js-library-detector: 6.7.0
-      lighthouse-logger: 2.0.2
+      lighthouse-logger: 2.0.2(supports-color@7.2.0)
       lighthouse-stack-packs: 1.12.3
       lodash-es: 4.18.1
       lookup-closest-locale: 6.2.0
       open: 8.4.2
-      puppeteer-core: 25.16.0(yauzl@2.10.0)
+      puppeteer-core: 25.16.0
       robots-parser: 3.0.1
       speedline-core: 1.4.3
       third-party-web: 0.29.2
@@ -3674,9 +3809,6 @@ snapshots:
 
   path-key@3.1.1: {}
 
-  pend@1.2.0:
-    optional: true
-
   picocolors@1.1.1: {}
 
   picomatch@4.0.5: {}
@@ -3697,19 +3829,19 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-tailwindcss@0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.6))(prettier@3.9.6):
+  prettier-plugin-tailwindcss@0.8.1(@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.9.6)(supports-color@7.2.0))(prettier@3.9.6):
     dependencies:
       prettier: 3.9.6
     optionalDependencies:
-      "@ianvs/prettier-plugin-sort-imports": 4.7.1(prettier@3.9.6)
+      "@ianvs/prettier-plugin-sort-imports": 4.7.1(prettier@3.9.6)(supports-color@7.2.0)
 
   prettier@3.9.6: {}
 
   punycode@2.3.1: {}
 
-  puppeteer-core@25.16.0(yauzl@2.10.0):
+  puppeteer-core@25.16.0:
     dependencies:
-      "@puppeteer/browsers": 3.2.6(yauzl@2.10.0)
+      "@puppeteer/browsers": 3.2.6
       chromium-bidi: 157.0.8090-0(devtools-protocol@0.0.1704951)
       devtools-protocol: 0.0.1704951
       typed-query-selector: 2.12.3
@@ -3723,9 +3855,9 @@ snapshots:
 
   require-directory@2.1.1: {}
 
-  require-in-the-middle@8.0.1:
+  require-in-the-middle@8.0.1(supports-color@7.2.0):
     dependencies:
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       module-details-from-path: 1.0.4
     transitivePeerDependencies:
       - supports-color
@@ -3767,17 +3899,11 @@ snapshots:
 
   source-map-js@1.2.2: {}
 
-  source-map-support@0.5.21:
-    dependencies:
-      buffer-from: 1.1.2
-      source-map: 0.6.1
-    optional: true
-
   source-map@0.6.1: {}
 
   speedline-core@1.4.3:
     dependencies:
-      "@types/node": 24.13.2
+      "@types/node": 26.6.12
       image-ssim: 0.2.0
       jpeg-js: 0.4.4
 
@@ -3820,14 +3946,6 @@ snapshots:
     dependencies:
       has-flag: 4.0.0
 
-  terser@5.49.0:
-    dependencies:
-      "@jridgewell/source-map": 0.3.11
-      acorn: 8.18.0
-      commander: 2.20.3
-      source-map-support: 0.5.21
-    optional: true
-
   third-party-web@0.29.2: {}
 
   tinybench@6.2.5: {}
@@ -3861,42 +3979,41 @@ snapshots:
 
   typed-query-selector@2.12.3: {}
 
-  typescript-eslint@8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3):
+  typescript-eslint@8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
-      "@typescript-eslint/eslint-plugin": 8.67.0(@typescript-eslint/parser@8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3))(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
-      "@typescript-eslint/parser": 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
-      "@typescript-eslint/typescript-estree": 8.67.0(typescript@6.0.3)
-      "@typescript-eslint/utils": 8.67.0(eslint@9.39.4(jiti@2.7.0))(typescript@6.0.3)
-      eslint: 9.39.4(jiti@2.7.0)
+      "@typescript-eslint/eslint-plugin": 8.67.0(@typescript-eslint/parser@8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      "@typescript-eslint/parser": 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      "@typescript-eslint/typescript-estree": 8.67.0(supports-color@7.2.0)(typescript@6.0.3)
+      "@typescript-eslint/utils": 8.67.0(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      eslint: 9.39.4(jiti@2.7.0)(supports-color@7.2.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - supports-color
 
   typescript@6.0.3: {}
 
-  undici-types@7.18.2: {}
+  undici-types@8.9.0: {}
 
   uri-js@4.4.1:
     dependencies:
       punycode: 2.3.1
 
-  vite@8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0):
+  vite@8.1.6(@types/node@26.6.12)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
-      picomatch: 4.0.5
+      picomatch: 4.0.7
       postcss: 8.5.26
       rolldown: 1.1.5
       tinyglobby: 0.2.17
     optionalDependencies:
-      "@types/node": 24.13.2
+      "@types/node": 26.6.12
       fsevents: 2.3.3
       jiti: 2.7.0
-      terser: 5.49.0
 
-  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@5.1.2)(vite@8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0)):
+  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.1.6(@types/node@26.6.12)(jiti@2.7.0)):
     dependencies:
       "@types/chai": 5.2.3
-      "@vitest/mocker": 5.1.2(vite@8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0))
+      "@vitest/mocker": 5.1.2(vite@8.1.6(@types/node@26.6.12)(jiti@2.7.0))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -3907,11 +4024,11 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
-      vite: 8.1.6(@types/node@24.13.2)(jiti@2.7.0)(terser@5.49.0)
+      vite: 8.1.6(@types/node@26.6.12)(jiti@2.7.0)
       why-is-node-running: 3.2.1
     optionalDependencies:
       "@opentelemetry/api": 1.9.1
-      "@types/node": 24.13.2
+      "@types/node": 26.6.12
       "@vitest/coverage-v8": 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw
@@ -3972,12 +4089,6 @@ snapshots:
       string-width: 8.2.2
       y18n: 5.0.8
       yargs-parser: 22.0.0
-
-  yauzl@2.10.0:
-    dependencies:
-      buffer-crc32: 0.2.13
-      fd-slicer: 1.1.0
-    optional: true
 
   yocto-queue@0.1.0: {}
 
